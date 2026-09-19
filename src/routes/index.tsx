@@ -153,9 +153,7 @@ function Index() {
       <main className="lg:pl-[250px]">
         <header className="sticky top-0 z-20 flex h-[72px] items-center justify-between border-b bg-card/95 px-4 backdrop-blur-sm sm:px-7 lg:px-10">
           <div className="flex items-center gap-3">
-            <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open navigation"><Menu className="size-5" /></Button>
-            </SheetTrigger>
+            <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><Menu className="size-5" /></Button>
             <div className="hidden items-center gap-2 text-sm text-muted-foreground sm:flex"><span>Workspace</span><span>/</span><span className="font-medium text-foreground">{activeItem}</span></div>
             <span className="text-sm font-semibold sm:hidden">{activeItem}</span>
           </div>
