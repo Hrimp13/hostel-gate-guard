@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/auth")({
-  validateSearch: (search: Record<string, unknown>) => ({ mode: search.mode === "reset" ? "reset" : undefined }),
+  validateSearch: (search: Record<string, unknown>) => ({ mode: search["mode"] === "reset" ? "reset" : undefined }),
   head: () => ({ meta: [{ title: "Account recovery | HPMS" }, { name: "description", content: "Recover access to your HPMS account." }, { property: "og:title", content: "Account recovery | HPMS" }, { property: "og:description", content: "Recover access to your HPMS account." }] }),
   component: AuthPage,
 });
