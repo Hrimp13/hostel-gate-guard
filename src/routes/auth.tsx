@@ -11,7 +11,16 @@ import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/auth")({
   validateSearch: (search: Record<string, unknown>) => ({ mode: search["mode"] === "reset" ? "reset" : undefined }),
-  head: () => ({ meta: [{ title: "Account recovery | HPMS" }, { name: "description", content: "Recover access to your HPMS account." }, { property: "og:title", content: "Account recovery | HPMS" }, { property: "og:description", content: "Recover access to your HPMS account." }] }),
+  head: () => ({
+    meta: [
+      { title: "Account recovery | HPMS" },
+      { name: "description", content: "Recover access to your HPMS account." },
+      { property: "og:title", content: "Account recovery | HPMS" },
+      { property: "og:description", content: "Recover access to your HPMS account." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   component: AuthPage,
 });
 
