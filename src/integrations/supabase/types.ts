@@ -255,6 +255,7 @@ export type Database = {
           onboarding_complete: boolean
           phone: string | null
           updated_at: string
+          username: string | null
         }
         Insert: {
           avatar_url?: string | null
@@ -266,6 +267,7 @@ export type Database = {
           onboarding_complete?: boolean
           phone?: string | null
           updated_at?: string
+          username?: string | null
         }
         Update: {
           avatar_url?: string | null
@@ -277,6 +279,7 @@ export type Database = {
           onboarding_complete?: boolean
           phone?: string | null
           updated_at?: string
+          username?: string | null
         }
         Relationships: []
       }
@@ -644,6 +647,12 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      resolve_login_identifier: {
+        Args: { _identifier: string }
+        Returns: {
+          email: string
+        }[]
       }
     }
     Enums: {
