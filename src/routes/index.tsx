@@ -51,11 +51,24 @@ function Index() {
     event.preventDefault();
     setLoading(true);
     setError("");
-    const loginEmail = identifier.trim().toLowerCase();
+    const raw = identifier.trim();
+    let loginEmail = raw.toLowerCase();
+
+    if (!raw.includes("@")) {
+      const { data } = await supabase.rpc("resolve_login_identifier", { _identifier: raw });
+      const resolved = Array.isArray(data) ? data[0]?.email : undefined;
+      if (!resolved) {
+        setLoading(false);
+        setError("That username was not recognised. Check the details issued by your Chief Warden.");
+        return;
+      }
+      loginEmail = resolved;
+    }
+
     const { error: signInError } = await supabase.auth.signInWithPassword({ email: loginEmail, password });
     setLoading(false);
     if (signInError) {
-      setError("The sign-in details were not accepted. Check your email and password or contact the Chief Warden.");
+      setError("The sign-in details were not accepted. Check your username and password or contact the Chief Warden.");
       return;
     }
     await navigate({ to: "/dashboard", replace: true });
