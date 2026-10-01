@@ -20,6 +20,7 @@ import { exportExcel, exportPdf, readWorkbook } from "@/lib/exporters";
 import { importAccounts } from "@/lib/import.functions";
 import { deleteStudent, resetStudentPassword } from "@/lib/admin.functions";
 import { StaffManager } from "./StaffManager";
+import { BlocksManager } from "./PlacementTools";
 import { forgetPhoto } from "@/lib/hpms";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -135,7 +136,7 @@ export function ChiefWardenWorkspace() {
 
       <Tabs defaultValue="students">
         <TabsList className="flex h-auto flex-wrap">
-          {["students", "wardens", "security", "requests", "import", "reports", "audit"].map((t) => <TabsTrigger key={t} value={t} className="capitalize">{t}</TabsTrigger>)}
+          {["students", "wardens", "security", "blocks", "requests", "import", "reports", "audit"].map((t) => <TabsTrigger key={t} value={t} className="capitalize">{t}</TabsTrigger>)}
         </TabsList>
 
         <TabsContent value="students">
@@ -158,6 +159,7 @@ export function ChiefWardenWorkspace() {
 
         <TabsContent value="wardens"><StaffManager kind="warden" rows={data.warden_list} blocks={placements.blocks} /></TabsContent>
         <TabsContent value="security"><StaffManager kind="watchman" rows={data.security_list} blocks={placements.blocks} /></TabsContent>
+        <TabsContent value="blocks"><BlocksManager /></TabsContent>
 
         <TabsContent value="requests"><RequestList requests={data.requests} canAct /></TabsContent>
 
