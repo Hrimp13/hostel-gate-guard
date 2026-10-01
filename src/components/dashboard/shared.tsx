@@ -119,8 +119,8 @@ export function SettingsDialog({ account, open, onOpenChange }: { account: Accou
     catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
   }
   async function savePassword() {
-    if (pw.length < 8) return toast.error("Password must be at least 8 characters");
-    if (pw !== pw2) return toast.error("Passwords do not match");
+    if (pw.length < 8) { toast.error("Password must be at least 8 characters"); return; }
+    if (pw !== pw2) { toast.error("Passwords do not match"); return; }
     setBusy(true);
     const { error } = await supabase.auth.updateUser({ password: pw });
     setBusy(false);
