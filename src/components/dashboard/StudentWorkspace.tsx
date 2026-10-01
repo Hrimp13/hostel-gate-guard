@@ -21,6 +21,10 @@ function toLocalInput(d: Date) {
   return new Date(d.getTime() - off * 60000).toISOString().slice(0, 16);
 }
 
+function outingReturn(out: string) {
+  return out ? `${out.slice(0, 10)}T19:00` : "";
+}
+
 function defaultTimes() {
   const out = new Date(Date.now() + 4.5 * 3600_000);
   const ret = new Date(out);
@@ -59,7 +63,7 @@ export function StudentWorkspace() {
         _destination: String(f.get("destination") ?? ""),
         _reason: type === "others" ? `[${category}] ${reason}` : reason,
         _out_at: new Date(times.out).toISOString(),
-        _return_at: new Date(times.ret).toISOString(),
+        _return_at: new Date(type === "outing" ? outingReturn(times.out) : times.ret).toISOString(),
         _contact: String(f.get("contact") ?? ""),
         _warden: warden === "auto" ? null : warden,
       });
@@ -157,10 +161,14 @@ export function StudentWorkspace() {
             <div className="space-y-2"><Label htmlFor="reason">Reason{type === "home_going" ? " / travel mode" : ""}</Label><Textarea id="reason" name="reason" required /></div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-2"><Label>Out time</Label><Input type="datetime-local" value={times.out} onChange={(e) => setTimes({ ...times, out: e.target.value })} required /></div>
-              <div className="space-y-2"><Label>Expected return</Label><Input type="datetime-local" value={times.ret} onChange={(e) => setTimes({ ...times, ret: e.target.value })} required /></div>
+              <div className="space-y-2"><Label>Expected return</Label>
+                {type === "outing"
+                  ? <Input type="datetime-local" value={outingReturn(times.out)} readOnly disabled />
+                  : <Input type="datetime-local" value={times.ret} onChange={(e) => setTimes({ ...times, ret: e.target.value })} required />}
+              </div>
             </div>
             {type !== "outing" && <div className="space-y-2"><Label htmlFor="contact">Parent / emergency contact</Label><Input id="contact" name="contact" placeholder="Defaults to registered parent number" /></div>}
-            {type === "outing" && <p className="text-xs text-muted-foreground">Outings need at least 4 hours notice. Standard return is 7:00 PM.</p>}
+            {type === "outing" && <p className="text-xs text-muted-foreground">Outings need at least 4 hours notice and must start before 7:00 PM. Return is fixed to 7:00 PM the same day.</p>}
             <Button type="submit" className="w-full" disabled={busy}>{busy ? "Submitting…" : "Submit request"}</Button>
           </form>
         </DialogContent>
