@@ -96,7 +96,7 @@ function OnboardingPage() {
       }
     }
 
-    const studentUpdate: Record<string, string> = {};
+    const studentUpdate: { mobile?: string; parent_mobile?: string; photo_url?: string } = {};
     if (mobile.trim()) studentUpdate["mobile"] = mobile.trim();
     if (parentMobile.trim()) studentUpdate["parent_mobile"] = parentMobile.trim();
     if (photoPath) studentUpdate["photo_url"] = photoPath;
