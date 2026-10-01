@@ -55,9 +55,34 @@ export async function audit(actorUserId: string, action: string, entityType: str
   });
 }
 
-export async function photoUrl(path: string | null | undefined) {
-  if (!path) return null;
-  if (path.startsWith("http")) return path;
-  const { data } = await supabase.storage.from("student-photos").createSignedUrl(path, 60 * 60);
-  return data?.signedUrl ?? null;
+// Signed photo links are cached in memory (and sessionStorage) so each photo is fetched once per session.
+const photoCache = new Map<string, Promise<string | null>>();
+const PHOTO_TTL = 6 * 60 * 60;
+
+export function photoUrl(path: string | null | undefined): Promise<string | null> {
+  if (!path) return Promise.resolve(null);
+  if (path.startsWith("http")) return Promise.resolve(path);
+  const hit = photoCache.get(path);
+  if (hit) return hit;
+  const key = `hpms-photo:${path}`;
+  try {
+    const stored = typeof sessionStorage !== "undefined" ? sessionStorage.getItem(key) : null;
+    if (stored) {
+      const { url, exp } = JSON.parse(stored) as { url: string; exp: number };
+      if (exp > Date.now() + 60_000) { const p = Promise.resolve(url); photoCache.set(path, p); return p; }
+    }
+  } catch { /* ignore */ }
+  const p = supabase.storage.from("student-photos").createSignedUrl(path, PHOTO_TTL).then(({ data }) => {
+    const url = data?.signedUrl ?? null;
+    if (!url) photoCache.delete(path);
+    else try { sessionStorage.setItem(key, JSON.stringify({ url, exp: Date.now() + PHOTO_TTL * 1000 })); } catch { /* ignore */ }
+    return url;
+  });
+  photoCache.set(path, p);
+  return p;
+}
+
+export function forgetPhoto(path: string) {
+  photoCache.delete(path);
+  try { sessionStorage.removeItem(`hpms-photo:${path}`); } catch { /* ignore */ }
 }

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { AlertTriangle, Clock, Download, FileSpreadsheet, Pencil, QrCode, ShieldCheck, Upload, UserCog, Users } from "lucide-react";
+import { AlertTriangle, Clock, Download, FileSpreadsheet, KeyRound, Pencil, QrCode, Trash2, ShieldCheck, Upload, UserCog, Users } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,9 @@ import { rpc, type ReqJson } from "@/lib/hpms-data";
 import { formatDateTime, STATUS_LABEL, TYPE_LABEL } from "@/lib/hpms";
 import { exportExcel, exportPdf, readWorkbook } from "@/lib/exporters";
 import { importAccounts } from "@/lib/import.functions";
+import { deleteStudent, resetStudentPassword } from "@/lib/admin.functions";
+import { StaffManager } from "./StaffManager";
+import { forgetPhoto } from "@/lib/hpms";
 import { supabase } from "@/integrations/supabase/client";
 
 type Overview = {
@@ -36,6 +39,8 @@ export function ChiefWardenWorkspace() {
   const qc = useQueryClient();
   const { data, isLoading, error } = useQuery({ queryKey: ["cw-overview"], queryFn: () => rpc<Overview>("hpms_cw_overview") });
   const runImport = useServerFn(importAccounts);
+  const runDeleteStudent = useServerFn(deleteStudent);
+  const runResetPw = useServerFn(resetStudentPassword);
   const [search, setSearch] = useState("");
   const [creds, setCreds] = useState<Cred[]>([]);
   const [importing, setImporting] = useState(false);
@@ -53,6 +58,18 @@ export function ChiefWardenWorkspace() {
     if (blockError) throw blockError; if (roomError) throw roomError;
     return { blocks: blocks ?? [], rooms: rooms ?? [] };
   } });
+
+  async function removeStudent(s: Overview["student_list"][number]) {
+    if (!window.confirm(`Delete ${s.full_name} (${s.usn}) and all of their permission records? This cannot be undone.`)) return;
+    try { await runDeleteStudent({ data: { id: s.id } }); toast.success("Student deleted"); void qc.invalidateQueries(); }
+    catch (e) { toast.error((e as Error).message); }
+  }
+  async function resetPw(s: Overview["student_list"][number]) {
+    const pw = window.prompt(`New temporary password for ${s.full_name} (min 8 characters)`);
+    if (!pw) return;
+    try { await runResetPw({ data: { id: s.id, password: pw } }); toast.success("Password reset — student must change it on next sign-in"); }
+    catch (e) { toast.error((e as Error).message); }
+  }
 
   if (isLoading) return <p className="text-sm text-muted-foreground">Loading overview…</p>;
   if (error || !data) return <p className="text-sm text-destructive">Could not load the overview: {(error as Error)?.message}</p>;
@@ -94,6 +111,7 @@ export function ChiefWardenWorkspace() {
         photoPath = `${editing.user_id}/profile.${ext}`;
         const { error: uploadError } = await supabase.storage.from("student-photos").upload(photoPath, editPhoto, { upsert: true, contentType: editPhoto.type });
         if (uploadError) throw uploadError;
+        forgetPhoto(photoPath);
       }
       const updateArgs = { _student: editing.id, _block: editBlock, _room: editRoom, _year: Number(editYear), ...(photoPath ? { _photo_url: photoPath } : {}) };
       const { error: updateError } = await supabase.rpc("hpms_update_student_placement", updateArgs);
@@ -130,25 +148,16 @@ export function ChiefWardenWorkspace() {
                   <TableCell><div className="flex items-center gap-3"><StudentPhoto path={s.photo_url} name={s.full_name} /><div><p className="font-medium">{s.full_name}</p><p className="text-xs text-muted-foreground">{s.email}</p></div></div></TableCell>
                   <TableCell>{s.usn}</TableCell><TableCell>{s.branch} · Y{s.year}</TableCell><TableCell>{s.block ?? "—"} · {s.room ?? "—"}</TableCell>
                   <TableCell>{s.late_count >= 3 ? <Badge variant="destructive">High risk ({s.late_count})</Badge> : s.late_count}</TableCell>
-                   <TableCell><Button variant="ghost" size="icon" aria-label={`Edit ${s.full_name}`} onClick={() => beginEdit(s)}><Pencil className="size-4" /></Button></TableCell>
+                   <TableCell className="whitespace-nowrap"><Button variant="ghost" size="icon" aria-label={`Edit ${s.full_name}`} onClick={() => beginEdit(s)}><Pencil className="size-4" /></Button>
+                     <Button variant="ghost" size="icon" aria-label={`Reset password for ${s.full_name}`} onClick={() => void resetPw(s)}><KeyRound className="size-4" /></Button>
+                     <Button variant="ghost" size="icon" aria-label={`Delete ${s.full_name}`} onClick={() => void removeStudent(s)}><Trash2 className="size-4 text-destructive" /></Button></TableCell>
                 </TableRow>))}
                 {students.length === 0 && <TableRow><TableCell colSpan={6} className="text-muted-foreground">No students found.</TableCell></TableRow>}
               </TableBody></Table></CardContent></Card>
         </TabsContent>
 
-        <TabsContent value="wardens">
-          <Card className="rounded-2xl"><CardHeader><CardTitle>Wardens</CardTitle></CardHeader><CardContent className="overflow-x-auto"><Table>
-            <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Username</TableHead><TableHead>Blocks</TableHead><TableHead>Phone</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
-            <TableBody>{data.warden_list.map((w) => <TableRow key={w.id}><TableCell>{w.full_name}</TableCell><TableCell>{w.username}</TableCell><TableCell>{w.blocks ?? "—"}</TableCell><TableCell>{w.phone}</TableCell><TableCell>{w.status}</TableCell></TableRow>)}</TableBody>
-          </Table></CardContent></Card>
-        </TabsContent>
-
-        <TabsContent value="security">
-          <Card className="rounded-2xl"><CardHeader><CardTitle>Security staff</CardTitle></CardHeader><CardContent className="overflow-x-auto"><Table>
-            <TableHeader><TableRow><TableHead>Name / Shift</TableHead><TableHead>Username</TableHead><TableHead>Phone</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
-            <TableBody>{data.security_list.map((m) => <TableRow key={m.id}><TableCell>{m.full_name}</TableCell><TableCell>{m.username}</TableCell><TableCell>{m.phone}</TableCell><TableCell>{m.status}</TableCell></TableRow>)}</TableBody>
-          </Table></CardContent></Card>
-        </TabsContent>
+        <TabsContent value="wardens"><StaffManager kind="warden" rows={data.warden_list} blocks={placements.blocks} /></TabsContent>
+        <TabsContent value="security"><StaffManager kind="watchman" rows={data.security_list} blocks={placements.blocks} /></TabsContent>
 
         <TabsContent value="requests"><RequestList requests={data.requests} canAct /></TabsContent>
 

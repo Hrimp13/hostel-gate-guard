@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Metric, NotificationsCard, StatusBadge, StudentPhoto } from "./shared";
 import { rpc, type ReqJson } from "@/lib/hpms-data";
+import { supabase } from "@/integrations/supabase/client";
 import { formatDateTime, TYPE_LABEL } from "@/lib/hpms";
 
 function toLocalInput(d: Date) {
@@ -37,6 +38,11 @@ export function StudentWorkspace() {
   const [times, setTimes] = useState(defaultTimes);
   const [busy, setBusy] = useState(false);
   const [viewing, setViewing] = useState<ReqJson | null>(null);
+  const [warden, setWarden] = useState("auto");
+  const { data: wardens = [] } = useQuery({ queryKey: ["warden-choices"], queryFn: async () => {
+    const { data, error } = await supabase.from("wardens").select("id,full_name,status").eq("status", "active").order("full_name");
+    if (error) throw error; return data ?? [];
+  } });
 
   const active = requests.find((r) => r.qr && ["approved", "outside"].includes(r.status));
   const pending = requests.filter((r) => r.status === "pending").length;
@@ -55,6 +61,7 @@ export function StudentWorkspace() {
         _out_at: new Date(times.out).toISOString(),
         _return_at: new Date(times.ret).toISOString(),
         _contact: String(f.get("contact") ?? ""),
+        _warden: warden === "auto" ? null : warden,
       });
       toast.success("Request submitted to your warden");
       setOpen(false);
@@ -96,7 +103,7 @@ export function StudentWorkspace() {
           <Card className="rounded-2xl">
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle>Permission history</CardTitle>
-              <Button onClick={() => { setTimes(defaultTimes()); setOpen(true); }} className="gap-2"><PlusCircle className="size-4" /> New request</Button>
+              <Button onClick={() => { setTimes(defaultTimes()); setWarden("auto"); setOpen(true); }} className="gap-2"><PlusCircle className="size-4" /> New request</Button>
             </CardHeader>
             <CardContent className="overflow-x-auto">
               <Table>
@@ -134,6 +141,11 @@ export function StudentWorkspace() {
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent><SelectItem value="outing">Outing</SelectItem><SelectItem value="home_going">Home going</SelectItem><SelectItem value="others">Others</SelectItem></SelectContent>
               </Select>
+            </div>
+            <div className="space-y-2"><Label>Send request to warden</Label>
+              <Select value={warden} onValueChange={setWarden}><SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="auto">My block warden</SelectItem>{wardens.map((w) => <SelectItem key={w.id} value={w.id}>{w.full_name}</SelectItem>)}</SelectContent></Select>
+              <p className="text-xs text-muted-foreground">If your block warden is away, choose another warden. Your block warden still sees the request.</p>
             </div>
             {type === "others" && (
               <div className="space-y-2"><Label>Category</Label>
