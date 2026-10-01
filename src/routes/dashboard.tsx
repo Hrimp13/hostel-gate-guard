@@ -1,7 +1,7 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { LogOut, ShieldAlert, ShieldCheck } from "lucide-react";
+import { LogOut, Settings, ShieldAlert, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { ROLE_LABEL, useAccount } from "@/hooks/use-account";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { WardenWorkspace } from "@/components/dashboard/WardenWorkspace";
 import { WatchmanWorkspace } from "@/components/dashboard/WatchmanWorkspace";
 import { ChiefWardenWorkspace } from "@/components/dashboard/ChiefWardenWorkspace";
 import { useLiveRefresh } from "@/lib/hpms-data";
+import { SettingsDialog } from "@/components/dashboard/shared";
 
 export const Route = createFileRoute("/dashboard")({
   ssr: false,
@@ -37,6 +38,7 @@ function DashboardPage() {
   const qc = useQueryClient();
   const { data: account, isLoading } = useAccount();
   useLiveRefresh();
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   useEffect(() => {
     if (account && (account.mustChangePassword || (account.role === "student" && !account.onboardingComplete))) {
@@ -66,6 +68,7 @@ function DashboardPage() {
           </div>
           <div className="flex items-center gap-3">
             <span className="hidden text-sm text-muted-foreground sm:block">{account?.fullName}</span>
+            {(role === "chief_warden" || role === "warden") && <Button variant="ghost" size="sm" className="gap-2" onClick={() => setSettingsOpen(true)}><Settings className="size-4" /> Settings</Button>}
             <Button variant="outline" size="sm" className="gap-2" onClick={() => void handleSignOut()}><LogOut className="size-4" /> Sign out</Button>
           </div>
         </div>
@@ -83,6 +86,7 @@ function DashboardPage() {
         {role === "watchman" && <WatchmanWorkspace />}
         {role === "chief_warden" && <ChiefWardenWorkspace />}
       </main>
+      {account && (role === "chief_warden" || role === "warden") && <SettingsDialog key={account.fullName} account={account} open={settingsOpen} onOpenChange={setSettingsOpen} />}
     </div>
   );
 }

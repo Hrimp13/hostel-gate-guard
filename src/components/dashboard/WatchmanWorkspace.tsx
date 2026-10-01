@@ -5,7 +5,7 @@ import { Camera, CameraOff, LogIn, LogOut } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { StatusBadge, StudentPhoto } from "./shared";
+import { StatusBadge, StudentPortrait } from "./shared";
 import { rpc, type ReqJson } from "@/lib/hpms-data";
 import { codeFromPayload, formatDateTime, TYPE_LABEL } from "@/lib/hpms";
 
@@ -87,7 +87,7 @@ export function WatchmanWorkspace() {
             <CardHeader><CardTitle className={denied ? "text-destructive" : ""}>{MESSAGES[scan.result] ?? (scan.result === "READY_OUT" ? "VALID – READY FOR EXIT" : "VALID – READY FOR RETURN")}</CardTitle></CardHeader>
             {r && (
               <CardContent className="flex flex-col gap-5 sm:flex-row">
-                <StudentPhoto path={r.student.photo_url} name={r.student.full_name} className="size-32 rounded-2xl" />
+                <div className="space-y-1"><StudentPortrait path={r.student.photo_url} name={r.student.full_name} className="h-64 w-full sm:w-52" /><p className="text-center text-xs text-muted-foreground">Match this face with the student before allowing exit</p></div>
                 <div className="grid flex-1 grid-cols-2 gap-x-4 gap-y-2 text-sm">
                   <span className="text-muted-foreground">Name</span><b>{r.student.full_name}</b>
                   <span className="text-muted-foreground">USN</span><span>{r.student.usn}</span>
