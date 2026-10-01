@@ -19,8 +19,10 @@ export type ReqJson = {
   student: {
     id: string; full_name: string; usn: string; photo_url: string | null; branch: string; year: number;
     late_count: number; mobile: string; parent_mobile: string | null; block: string | null; room: string | null;
+    email?: string; floor?: number;
   };
   warden: string | null;
+  chosen_warden?: string | null;
   qr: { code: string; payload: string; status: string; out_scanned_at: string | null; in_scanned_at: string | null } | null;
 };
 
