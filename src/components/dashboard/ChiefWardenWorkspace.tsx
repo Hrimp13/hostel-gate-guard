@@ -94,7 +94,8 @@ export function ChiefWardenWorkspace() {
         const { error: uploadError } = await supabase.storage.from("student-photos").upload(photoPath, editPhoto, { upsert: true, contentType: editPhoto.type });
         if (uploadError) throw uploadError;
       }
-      const { error: updateError } = await supabase.rpc("hpms_update_student_placement", { _student: editing.id, _block: editBlock, _room: editRoom, _year: Number(editYear), _photo_url: photoPath ?? undefined });
+      const updateArgs = { _student: editing.id, _block: editBlock, _room: editRoom, _year: Number(editYear), ...(photoPath ? { _photo_url: photoPath } : {}) };
+      const { error: updateError } = await supabase.rpc("hpms_update_student_placement", updateArgs);
       if (updateError) throw updateError;
       toast.success("Student placement updated"); setEditing(null); await qc.invalidateQueries();
     } catch (e) { toast.error((e as Error).message); }
