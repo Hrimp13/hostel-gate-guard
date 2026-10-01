@@ -1,47 +1,156 @@
+import { FormEvent, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { QRCodeSVG } from "qrcode.react";
+import { toast } from "sonner";
+import { Clock, History, PlusCircle, QrCode } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { PlusCircle, QrCode, Clock, History } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Metric, NotificationsCard, StatusBadge, StudentPhoto } from "./shared";
+import { rpc, type ReqJson } from "@/lib/hpms-data";
+import { formatDateTime, TYPE_LABEL } from "@/lib/hpms";
+
+function toLocalInput(d: Date) {
+  const off = d.getTimezoneOffset();
+  return new Date(d.getTime() - off * 60000).toISOString().slice(0, 16);
+}
+
+function defaultTimes() {
+  const out = new Date(Date.now() + 4.5 * 3600_000);
+  const ret = new Date(out);
+  ret.setHours(19, 0, 0, 0);
+  if (ret <= out) ret.setDate(ret.getDate() + 1);
+  return { out: toLocalInput(out), ret: toLocalInput(ret) };
+}
 
 export function StudentWorkspace() {
+  const qc = useQueryClient();
+  const { data: requests = [], isLoading } = useQuery({ queryKey: ["my-requests"], queryFn: () => rpc<ReqJson[]>("hpms_my_requests") });
+  const [open, setOpen] = useState(false);
+  const [type, setType] = useState<"outing" | "home_going" | "others">("outing");
+  const [category, setCategory] = useState("Medical");
+  const [times, setTimes] = useState(defaultTimes);
+  const [busy, setBusy] = useState(false);
+
+  const active = requests.find((r) => r.qr && ["approved", "outside"].includes(r.status));
+  const pending = requests.filter((r) => r.status === "pending").length;
+  const me = requests[0]?.student;
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    setBusy(true);
+    try {
+      const reason = String(f.get("reason") ?? "");
+      await rpc("hpms_submit_permission", {
+        _type: type,
+        _destination: String(f.get("destination") ?? ""),
+        _reason: type === "others" ? `[${category}] ${reason}` : reason,
+        _out_at: new Date(times.out).toISOString(),
+        _return_at: new Date(times.ret).toISOString(),
+        _contact: String(f.get("contact") ?? ""),
+      });
+      toast.success("Request submitted to your warden");
+      setOpen(false);
+      void qc.invalidateQueries();
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Active Pass</CardTitle>
-            <QrCode className="size-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">None</div>
-            <p className="text-xs text-muted-foreground">Apply for a pass to see QR</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Pending Requests</CardTitle>
-            <Clock className="size-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">0</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Total Outings</CardTitle>
-            <History className="size-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">12</div>
-          </CardContent>
-        </Card>
+        <Metric label="Active pass" value={active ? "Ready" : "None"} icon={QrCode} />
+        <Metric label="Pending requests" value={pending} icon={Clock} />
+        <Metric label="Total requests" value={requests.length} icon={History} />
       </div>
-      
-      <div className="flex justify-center">
-        <Button size="lg" className="gap-2">
-          <PlusCircle className="size-5" />
-          New Permission Request
-        </Button>
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+        <div className="space-y-6">
+          {active?.qr && (
+            <Card className="rounded-2xl border-primary/40">
+              <CardHeader><CardTitle>Your QR pass</CardTitle></CardHeader>
+              <CardContent className="flex flex-col items-center gap-6 sm:flex-row">
+                <div className="rounded-2xl bg-card p-3 ring-1 ring-border"><QRCodeSVG value={active.qr.code} size={180} /></div>
+                <div className="space-y-2 text-sm">
+                  <div className="flex items-center gap-3"><StudentPhoto path={active.student.photo_url} name={active.student.full_name} className="size-14" />
+                    <div><p className="font-semibold">{active.student.full_name}</p><p className="text-muted-foreground">{active.student.usn} · {active.student.block} {active.student.room}</p></div></div>
+                  <p className="font-mono text-xs">{active.qr.code}</p>
+                  <p>{TYPE_LABEL[active.permission_type]} to <b>{active.destination}</b></p>
+                  <p>Return by {formatDateTime(active.expected_return_at)}</p>
+                  <StatusBadge status={active.status} />
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          <Card className="rounded-2xl">
+            <CardHeader className="flex flex-row items-center justify-between">
+              <CardTitle>Permission history</CardTitle>
+              <Button onClick={() => { setTimes(defaultTimes()); setOpen(true); }} className="gap-2"><PlusCircle className="size-4" /> New request</Button>
+            </CardHeader>
+            <CardContent className="overflow-x-auto">
+              <Table>
+                <TableHeader><TableRow><TableHead>Type</TableHead><TableHead>Destination</TableHead><TableHead>Out</TableHead><TableHead>Return</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
+                <TableBody>
+                  {isLoading && <TableRow><TableCell colSpan={5}>Loading…</TableCell></TableRow>}
+                  {!isLoading && requests.length === 0 && <TableRow><TableCell colSpan={5} className="text-muted-foreground">No requests yet.</TableCell></TableRow>}
+                  {requests.map((r) => (
+                    <TableRow key={r.id}>
+                      <TableCell>{TYPE_LABEL[r.permission_type]}</TableCell>
+                      <TableCell>{r.destination}</TableCell>
+                      <TableCell>{formatDateTime(r.out_at)}</TableCell>
+                      <TableCell>{formatDateTime(r.expected_return_at)}</TableCell>
+                      <TableCell><StatusBadge status={r.status} />{r.rejection_reason && <p className="mt-1 text-xs text-muted-foreground">{r.rejection_reason}</p>}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </div>
+        <div className="space-y-6">
+          {me && me.late_count >= 3 && <Card className="rounded-2xl border-destructive"><CardContent className="pt-6 text-sm text-destructive">High risk: {me.late_count} late returns recorded. Your warden reviews every outing manually.</CardContent></Card>}
+          <NotificationsCard />
+        </div>
       </div>
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
+          <DialogHeader><DialogTitle>New permission request</DialogTitle></DialogHeader>
+          <form onSubmit={submit} className="space-y-4">
+            <div className="space-y-2"><Label>Permission type</Label>
+              <Select value={type} onValueChange={(v) => setType(v as typeof type)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="outing">Outing</SelectItem><SelectItem value="home_going">Home going</SelectItem><SelectItem value="others">Others</SelectItem></SelectContent>
+              </Select>
+            </div>
+            {type === "others" && (
+              <div className="space-y-2"><Label>Category</Label>
+                <Select value={category} onValueChange={setCategory}><SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>{["Medical", "Event", "Internship", "Emergency", "Official"].map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent></Select>
+              </div>
+            )}
+            <div className="space-y-2"><Label htmlFor="destination">{type === "home_going" ? "Home address" : "Destination"}</Label><Input id="destination" name="destination" required /></div>
+            <div className="space-y-2"><Label htmlFor="reason">Reason{type === "home_going" ? " / travel mode" : ""}</Label><Textarea id="reason" name="reason" required /></div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-2"><Label>Out time</Label><Input type="datetime-local" value={times.out} onChange={(e) => setTimes({ ...times, out: e.target.value })} required /></div>
+              <div className="space-y-2"><Label>Expected return</Label><Input type="datetime-local" value={times.ret} onChange={(e) => setTimes({ ...times, ret: e.target.value })} required /></div>
+            </div>
+            {type !== "outing" && <div className="space-y-2"><Label htmlFor="contact">Parent / emergency contact</Label><Input id="contact" name="contact" placeholder="Defaults to registered parent number" /></div>}
+            {type === "outing" && <p className="text-xs text-muted-foreground">Outings need at least 4 hours notice. Standard return is 7:00 PM.</p>}
+            <Button type="submit" className="w-full" disabled={busy}>{busy ? "Submitting…" : "Submit request"}</Button>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

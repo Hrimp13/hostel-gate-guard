@@ -1,18 +1,32 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { LogOut, ShieldAlert, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { useRole } from "@/hooks/use-role";
+import { ROLE_LABEL, useAccount } from "@/hooks/use-account";
 import { Button } from "@/components/ui/button";
+import { Toaster } from "@/components/ui/sonner";
 import { StudentWorkspace } from "@/components/dashboard/StudentWorkspace";
 import { WardenWorkspace } from "@/components/dashboard/WardenWorkspace";
-import { LogOut, ShieldAlert } from "lucide-react";
+import { WatchmanWorkspace } from "@/components/dashboard/WatchmanWorkspace";
+import { ChiefWardenWorkspace } from "@/components/dashboard/ChiefWardenWorkspace";
+import { useLiveRefresh } from "@/lib/hpms-data";
 
 export const Route = createFileRoute("/dashboard")({
   ssr: false,
+  head: () => ({
+    meta: [
+      { title: "Workspace | HPMS" },
+      { name: "description", content: "Your hostel permission workspace." },
+      { property: "og:title", content: "Workspace | HPMS" },
+      { property: "og:description", content: "Role-based hostel permission workspace." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
   beforeLoad: async () => {
     const { data, error } = await supabase.auth.getUser();
-    if (error || !data.user) {
-      throw redirect({ to: "/" });
-    }
+    if (error || !data.user) throw redirect({ to: "/" });
     return { user: data.user };
   },
   component: DashboardPage,
@@ -20,66 +34,54 @@ export const Route = createFileRoute("/dashboard")({
 
 function DashboardPage() {
   const navigate = useNavigate();
-  const { data: role, isLoading, error } = useRole();
+  const qc = useQueryClient();
+  const { data: account, isLoading } = useAccount();
+  useLiveRefresh();
+
+  useEffect(() => {
+    if (account && (account.mustChangePassword || (account.role === "student" && !account.onboardingComplete))) {
+      void navigate({ to: "/onboarding", replace: true });
+    }
+  }, [account, navigate]);
 
   async function handleSignOut() {
     await supabase.auth.signOut();
+    qc.clear();
     await navigate({ to: "/", replace: true });
   }
 
   if (isLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-muted/40">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
-          <p className="mt-4 text-sm text-muted-foreground">Loading your workspace...</p>
-        </div>
-      </div>
-    );
+    return <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">Loading your workspace…</div>;
   }
+  const role = account?.role ?? null;
 
   return (
     <div className="min-h-screen bg-muted/40">
-      <header className="sticky top-0 z-10 border-b bg-background/95 backdrop-blur">
+      <Toaster richColors />
+      <header className="sticky top-0 z-10 border-b bg-background/80 backdrop-blur">
         <div className="container mx-auto flex h-16 items-center justify-between px-4">
-          <div className="flex items-center gap-2 font-bold text-primary">
-            <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              H
-            </div>
-            <span>HPMS Workspace</span>
+          <div className="flex items-center gap-2 font-semibold">
+            <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground"><ShieldCheck className="size-5" /></div>
+            <div className="leading-tight"><p>HPMS</p><p className="text-[10px] uppercase tracking-widest text-muted-foreground">{role ? ROLE_LABEL[role] : "No role"}</p></div>
           </div>
-          <div className="flex items-center gap-4">
-            <span className="hidden text-xs font-medium uppercase tracking-wider text-muted-foreground md:block">
-              Role: {role || "No role assigned"}
-            </span>
-            <Button variant="ghost" size="icon" onClick={() => void handleSignOut()}>
-              <LogOut className="size-5" />
-            </Button>
+          <div className="flex items-center gap-3">
+            <span className="hidden text-sm text-muted-foreground sm:block">{account?.fullName}</span>
+            <Button variant="outline" size="sm" className="gap-2" onClick={() => void handleSignOut()}><LogOut className="size-4" /> Sign out</Button>
           </div>
         </div>
       </header>
-
       <main className="container mx-auto p-4 md:p-8">
-        {!role && !isLoading && (
-          <div className="flex flex-col items-center justify-center py-20 text-center">
-            <ShieldAlert className="size-12 text-muted-foreground mb-4" />
-            <h2 className="text-xl font-semibold">Access Restricted</h2>
-            <p className="text-muted-foreground max-w-sm mt-2">
-              Your account hasn't been assigned a role yet. Please contact the Chief Warden to gain access to workspace tools.
-            </p>
+        {!role && (
+          <div className="flex flex-col items-center py-20 text-center">
+            <ShieldAlert className="mb-4 size-12 text-muted-foreground" />
+            <h2 className="text-xl font-semibold">Access restricted</h2>
+            <p className="mt-2 max-w-sm text-muted-foreground">Your account has no role yet. Please contact the Chief Warden.</p>
           </div>
         )}
-
         {role === "student" && <StudentWorkspace />}
         {role === "warden" && <WardenWorkspace />}
-        {(role === "chief_warden" || role === "watchman") && (
-          <div className="rounded-xl border border-dashed p-20 text-center">
-            <h2 className="text-lg font-medium">Workspace for {role} is under construction</h2>
-            <p className="text-sm text-muted-foreground mt-1">
-              The layout and logic for this role are being finalized.
-            </p>
-          </div>
-        )}
+        {role === "watchman" && <WatchmanWorkspace />}
+        {role === "chief_warden" && <ChiefWardenWorkspace />}
       </main>
     </div>
   );

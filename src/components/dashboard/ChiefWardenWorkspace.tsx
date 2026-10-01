@@ -1,0 +1,164 @@
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import { AlertTriangle, Clock, Download, FileSpreadsheet, QrCode, ShieldCheck, Upload, UserCog, Users } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Metric, StudentPhoto } from "./shared";
+import { RequestList } from "./WardenWorkspace";
+import { rpc, type ReqJson } from "@/lib/hpms-data";
+import { formatDateTime, STATUS_LABEL, TYPE_LABEL } from "@/lib/hpms";
+import { exportExcel, exportPdf, readWorkbook } from "@/lib/exporters";
+import { importAccounts } from "@/lib/import.functions";
+
+type Overview = {
+  students: number; wardens: number; security: number; outside: number; pending: number; late_today: number; scans_today: number;
+  student_list: { id: string; full_name: string; usn: string; email: string; mobile: string; branch: string; year: number; block: string | null; room: string | null; late_count: number; photo_url: string | null; username: string | null }[];
+  warden_list: { id: string; full_name: string; email: string; phone: string; status: string; username: string | null; blocks: string | null }[];
+  security_list: { id: string; full_name: string; phone: string; status: string; username: string | null }[];
+  requests: ReqJson[];
+  audit: { action: string; created_at: string; actor: string | null; metadata: Record<string, unknown> }[];
+  sms: { title: string; message: string; created_at: string }[];
+};
+
+type Cred = { role: string; name: string; username: string; email: string; password: string; status: string };
+
+export function ChiefWardenWorkspace() {
+  const qc = useQueryClient();
+  const { data, isLoading, error } = useQuery({ queryKey: ["cw-overview"], queryFn: () => rpc<Overview>("hpms_cw_overview") });
+  const runImport = useServerFn(importAccounts);
+  const [search, setSearch] = useState("");
+  const [creds, setCreds] = useState<Cred[]>([]);
+  const [importing, setImporting] = useState(false);
+
+  if (isLoading) return <p className="text-sm text-muted-foreground">Loading overview…</p>;
+  if (error || !data) return <p className="text-sm text-destructive">Could not load the overview: {(error as Error)?.message}</p>;
+
+  const students = data.student_list.filter((s) => `${s.full_name} ${s.usn} ${s.room ?? ""}`.toLowerCase().includes(search.toLowerCase()));
+  const reportRows = data.requests.map((r) => ({
+    USN: r.student.usn, Name: r.student.full_name, Block: r.student.block ?? "", Room: r.student.room ?? "",
+    Type: TYPE_LABEL[r.permission_type], Destination: r.destination, Out: formatDateTime(r.out_at),
+    Return: formatDateTime(r.expected_return_at), Status: STATUS_LABEL[r.status] ?? r.status, "Pass code": r.qr?.code ?? "",
+  }));
+  const wardenRows = data.warden_list.map((w) => ({ Name: w.full_name, Username: w.username ?? "", Email: w.email, Phone: w.phone, Blocks: w.blocks ?? "", Status: w.status }));
+  const credRows = creds.map((c) => ({ Role: c.role, Name: c.name, Username: c.username, Email: c.email, "Temporary password": c.password, Status: c.status }));
+
+  async function onFile(file: File) {
+    setImporting(true);
+    try {
+      const sheets = await readWorkbook(file);
+      const result = await runImport({ data: sheets });
+      setCreds(result);
+      toast.success(`${result.filter((r) => r.status === "Created").length} accounts created`);
+      void qc.invalidateQueries();
+    } catch (e) { toast.error((e as Error).message); }
+    finally { setImporting(false); }
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+        <Metric label="Total students" value={data.students} icon={Users} />
+        <Metric label="Total wardens" value={data.wardens} icon={UserCog} />
+        <Metric label="Security staff" value={data.security} icon={ShieldCheck} />
+        <Metric label="Students outside" value={data.outside} icon={Users} />
+        <Metric label="Pending requests" value={data.pending} icon={Clock} />
+        <Metric label="Late returns today" value={data.late_today} icon={AlertTriangle} />
+        <Metric label="QR scans today" value={data.scans_today} icon={QrCode} />
+      </div>
+
+      <Tabs defaultValue="students">
+        <TabsList className="flex h-auto flex-wrap">
+          {["students", "wardens", "security", "requests", "import", "reports", "audit"].map((t) => <TabsTrigger key={t} value={t} className="capitalize">{t}</TabsTrigger>)}
+        </TabsList>
+
+        <TabsContent value="students">
+          <Card className="rounded-2xl"><CardHeader className="flex flex-row items-center justify-between gap-3"><CardTitle>Student directory</CardTitle>
+            <Input placeholder="Search name, USN or room" value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-xs" /></CardHeader>
+            <CardContent className="overflow-x-auto"><Table>
+              <TableHeader><TableRow><TableHead>Student</TableHead><TableHead>USN</TableHead><TableHead>Branch / Year</TableHead><TableHead>Block / Room</TableHead><TableHead>Late</TableHead></TableRow></TableHeader>
+              <TableBody>{students.map((s) => (
+                <TableRow key={s.id}>
+                  <TableCell><div className="flex items-center gap-3"><StudentPhoto path={s.photo_url} name={s.full_name} /><div><p className="font-medium">{s.full_name}</p><p className="text-xs text-muted-foreground">{s.email}</p></div></div></TableCell>
+                  <TableCell>{s.usn}</TableCell><TableCell>{s.branch} · Y{s.year}</TableCell><TableCell>{s.block ?? "—"} · {s.room ?? "—"}</TableCell>
+                  <TableCell>{s.late_count >= 3 ? <Badge variant="destructive">High risk ({s.late_count})</Badge> : s.late_count}</TableCell>
+                </TableRow>))}
+                {students.length === 0 && <TableRow><TableCell colSpan={5} className="text-muted-foreground">No students found.</TableCell></TableRow>}
+              </TableBody></Table></CardContent></Card>
+        </TabsContent>
+
+        <TabsContent value="wardens">
+          <Card className="rounded-2xl"><CardHeader><CardTitle>Wardens</CardTitle></CardHeader><CardContent className="overflow-x-auto"><Table>
+            <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Username</TableHead><TableHead>Blocks</TableHead><TableHead>Phone</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
+            <TableBody>{data.warden_list.map((w) => <TableRow key={w.id}><TableCell>{w.full_name}</TableCell><TableCell>{w.username}</TableCell><TableCell>{w.blocks ?? "—"}</TableCell><TableCell>{w.phone}</TableCell><TableCell>{w.status}</TableCell></TableRow>)}</TableBody>
+          </Table></CardContent></Card>
+        </TabsContent>
+
+        <TabsContent value="security">
+          <Card className="rounded-2xl"><CardHeader><CardTitle>Security staff</CardTitle></CardHeader><CardContent className="overflow-x-auto"><Table>
+            <TableHeader><TableRow><TableHead>Name / Shift</TableHead><TableHead>Username</TableHead><TableHead>Phone</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
+            <TableBody>{data.security_list.map((m) => <TableRow key={m.id}><TableCell>{m.full_name}</TableCell><TableCell>{m.username}</TableCell><TableCell>{m.phone}</TableCell><TableCell>{m.status}</TableCell></TableRow>)}</TableBody>
+          </Table></CardContent></Card>
+        </TabsContent>
+
+        <TabsContent value="requests"><RequestList requests={data.requests} canAct /></TabsContent>
+
+        <TabsContent value="import">
+          <Card className="rounded-2xl"><CardHeader><CardTitle>Excel import</CardTitle></CardHeader>
+            <CardContent className="space-y-4 text-sm">
+              <p className="text-muted-foreground">Upload one workbook with three sheets — <b>Students</b> (USN, Name, Email, Phone, Parent Phone, Branch, Year, Block, Floor, Room, Assigned Warden), <b>Wardens</b> (Name, Username, Email, Phone, Block) and <b>Security</b> (Name, Username, Shift, Phone). Each person gets an account with a temporary password and must change it on first sign-in.</p>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" className="gap-2" onClick={() => void exportExcel("hpms-import-template.xlsx", {
+                  Students: [{ USN: "", Name: "", Email: "", Phone: "", "Parent Phone": "", Branch: "", Year: "", Block: "A", Floor: "", Room: "", "Assigned Warden": "" }],
+                  Wardens: [{ Name: "", Username: "", Email: "", Phone: "", Block: "A" }],
+                  Security: [{ Name: "", Username: "", Shift: "Morning", Phone: "" }],
+                })}><FileSpreadsheet className="size-4" /> Download template</Button>
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground">
+                  <Upload className="size-4" /> {importing ? "Importing…" : "Upload workbook"}
+                  <input type="file" accept=".xlsx,.xls" className="hidden" disabled={importing} onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); e.target.value = ""; }} />
+                </label>
+              </div>
+              {creds.length > 0 && (
+                <div className="space-y-3">
+                  <div className="flex gap-2">
+                    <Button size="sm" className="gap-2" onClick={() => void exportExcel("hpms-credentials.xlsx", { Credentials: credRows })}><Download className="size-4" /> Credentials Excel</Button>
+                    <Button size="sm" variant="outline" className="gap-2" onClick={() => void exportPdf("hpms-credentials.pdf", "HPMS issued credentials", credRows)}><Download className="size-4" /> Credentials PDF</Button>
+                  </div>
+                  <p className="text-xs text-destructive">Temporary passwords are shown only once. Download them now.</p>
+                  <Table><TableHeader><TableRow><TableHead>Role</TableHead><TableHead>Name</TableHead><TableHead>Username</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
+                    <TableBody>{creds.map((c, i) => <TableRow key={i}><TableCell>{c.role}</TableCell><TableCell>{c.name}</TableCell><TableCell>{c.username}</TableCell><TableCell>{c.status}</TableCell></TableRow>)}</TableBody></Table>
+                </div>
+              )}
+            </CardContent></Card>
+        </TabsContent>
+
+        <TabsContent value="reports">
+          <Card className="rounded-2xl"><CardHeader><CardTitle>Reports & exports</CardTitle></CardHeader>
+            <CardContent className="grid gap-3 sm:grid-cols-2">
+              <Button variant="outline" className="gap-2" onClick={() => void exportExcel("hpms-permissions.xlsx", { Permissions: reportRows })}><Download className="size-4" /> Permission report (Excel)</Button>
+              <Button variant="outline" className="gap-2" onClick={() => void exportPdf("hpms-permissions.pdf", "HPMS permission report", reportRows)}><Download className="size-4" /> Permission report (PDF)</Button>
+              <Button variant="outline" className="gap-2" onClick={() => void exportExcel("hpms-wardens.xlsx", { Wardens: wardenRows })}><Download className="size-4" /> Warden list (Excel)</Button>
+              <Button variant="outline" className="gap-2" onClick={() => void exportPdf("hpms-wardens.pdf", "HPMS warden list", wardenRows)}><Download className="size-4" /> Warden list (PDF)</Button>
+              <Button variant="outline" className="gap-2" onClick={() => void exportExcel("hpms-students.xlsx", { Students: data.student_list.map((s) => ({ USN: s.usn, Name: s.full_name, Username: s.username ?? "", Email: s.email, Branch: s.branch, Year: s.year, Block: s.block ?? "", Room: s.room ?? "", "Late count": s.late_count })) })}><Download className="size-4" /> Student list (Excel)</Button>
+            </CardContent></Card>
+          <Card className="mt-6 rounded-2xl"><CardHeader><CardTitle>Parent SMS log</CardTitle></CardHeader>
+            <CardContent className="space-y-2">{data.sms.length === 0 && <p className="text-sm text-muted-foreground">No parent messages yet.</p>}
+              {data.sms.map((m, i) => <div key={i} className="rounded-xl border p-3 text-sm"><p className="font-medium">{m.title}</p><p className="text-muted-foreground">{m.message}</p><p className="text-[10px] text-muted-foreground">{formatDateTime(m.created_at)}</p></div>)}</CardContent></Card>
+        </TabsContent>
+
+        <TabsContent value="audit">
+          <Card className="rounded-2xl"><CardHeader><CardTitle>Audit log</CardTitle></CardHeader><CardContent className="overflow-x-auto"><Table>
+            <TableHeader><TableRow><TableHead>When</TableHead><TableHead>Who</TableHead><TableHead>Action</TableHead><TableHead>Details</TableHead></TableRow></TableHeader>
+            <TableBody>{data.audit.map((a, i) => <TableRow key={i}><TableCell>{formatDateTime(a.created_at)}</TableCell><TableCell>{a.actor ?? "System"}</TableCell><TableCell>{a.action}</TableCell><TableCell className="max-w-xs truncate text-xs text-muted-foreground">{JSON.stringify(a.metadata)}</TableCell></TableRow>)}
+              {data.audit.length === 0 && <TableRow><TableCell colSpan={4} className="text-muted-foreground">No activity yet.</TableCell></TableRow>}</TableBody>
+          </Table></CardContent></Card>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}

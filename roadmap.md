@@ -1,5 +1,6 @@
-- [ ] Replace static dashboard with session-aware role entry and protected workspaces
-- [ ] Implement real student, warden, watchman, and chief-warden workflows
-- [ ] Add secure permission, QR, scan, notification, audit, storage, and realtime operations
-- [ ] Add administration imports and exports
-- [ ] Verify role isolation, mobile layouts, build, and browser flows
+- [x] Replace static dashboard with session-aware role entry and protected workspaces
+- [x] Implement real student, warden, watchman, and chief-warden workflows
+- [x] Add secure permission, QR, scan, notification, audit, storage, and realtime operations
+- [x] Add administration imports and exports
+- [x] Verify role flows end-to-end against the live database
+- [ ] Real parent SMS delivery (needs an SMS provider account; messages are logged for now)

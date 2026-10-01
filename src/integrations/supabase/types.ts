@@ -648,6 +648,46 @@ export type Database = {
         }
         Returns: boolean
       }
+      hpms_can_manage_student: { Args: { _student: string }; Returns: boolean }
+      hpms_cw_overview: { Args: never; Returns: Json }
+      hpms_decide: {
+        Args: { _action: string; _reason?: string; _req: string }
+        Returns: Json
+      }
+      hpms_my_notifications: {
+        Args: never
+        Returns: {
+          created_at: string
+          id: string
+          message: string
+          notification_type: string
+          read_at: string | null
+          title: string
+          user_id: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "notifications"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      hpms_my_requests: { Args: never; Returns: Json }
+      hpms_recent_scans: { Args: never; Returns: Json }
+      hpms_request_json: { Args: { _req: string }; Returns: Json }
+      hpms_scan: { Args: { _code: string; _commit: boolean }; Returns: Json }
+      hpms_submit_permission: {
+        Args: {
+          _contact: string
+          _destination: string
+          _out_at: string
+          _reason: string
+          _return_at: string
+          _type: Database["public"]["Enums"]["permission_type"]
+        }
+        Returns: string
+      }
+      hpms_warden_requests: { Args: never; Returns: Json }
       resolve_login_identifier: {
         Args: { _identifier: string }
         Returns: {
