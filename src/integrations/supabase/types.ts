@@ -189,6 +189,7 @@ export type Database = {
           id: string
           out_at: string
           permission_type: Database["public"]["Enums"]["permission_type"]
+          preferred_warden_id: string | null
           reason: string
           rejection_reason: string | null
           risk_flag: boolean
@@ -208,6 +209,7 @@ export type Database = {
           id?: string
           out_at: string
           permission_type: Database["public"]["Enums"]["permission_type"]
+          preferred_warden_id?: string | null
           reason: string
           rejection_reason?: string | null
           risk_flag?: boolean
@@ -227,6 +229,7 @@ export type Database = {
           id?: string
           out_at?: string
           permission_type?: Database["public"]["Enums"]["permission_type"]
+          preferred_warden_id?: string | null
           reason?: string
           rejection_reason?: string | null
           risk_flag?: boolean
@@ -235,6 +238,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "permission_requests_preferred_warden_id_fkey"
+            columns: ["preferred_warden_id"]
+            isOneToOne: false
+            referencedRelation: "wardens"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "permission_requests_student_id_fkey"
             columns: ["student_id"]
@@ -648,6 +658,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      hpms_can_manage_request: { Args: { _req: string }; Returns: boolean }
       hpms_can_manage_student: { Args: { _student: string }; Returns: boolean }
       hpms_cw_overview: { Args: never; Returns: Json }
       hpms_decide: {
@@ -676,17 +687,30 @@ export type Database = {
       hpms_recent_scans: { Args: never; Returns: Json }
       hpms_request_json: { Args: { _req: string }; Returns: Json }
       hpms_scan: { Args: { _code: string; _commit: boolean }; Returns: Json }
-      hpms_submit_permission: {
-        Args: {
-          _contact: string
-          _destination: string
-          _out_at: string
-          _reason: string
-          _return_at: string
-          _type: Database["public"]["Enums"]["permission_type"]
-        }
-        Returns: string
-      }
+      hpms_submit_permission:
+        | {
+            Args: {
+              _contact: string
+              _destination: string
+              _out_at: string
+              _reason: string
+              _return_at: string
+              _type: Database["public"]["Enums"]["permission_type"]
+            }
+            Returns: string
+          }
+        | {
+            Args: {
+              _contact: string
+              _destination: string
+              _out_at: string
+              _reason: string
+              _return_at: string
+              _type: Database["public"]["Enums"]["permission_type"]
+              _warden: string
+            }
+            Returns: string
+          }
       hpms_update_my_photo: { Args: { _photo_url: string }; Returns: undefined }
       hpms_update_student_placement: {
         Args: {
