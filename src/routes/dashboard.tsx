@@ -12,6 +12,7 @@ import { WatchmanWorkspace } from "@/components/dashboard/WatchmanWorkspace";
 import { ChiefWardenWorkspace } from "@/components/dashboard/ChiefWardenWorkspace";
 import { useLiveRefresh } from "@/lib/hpms-data";
 import { SettingsDialog } from "@/components/dashboard/shared";
+import { StudentPlacementDialog } from "@/components/dashboard/PlacementTools";
 
 export const Route = createFileRoute("/dashboard")({
   ssr: false,
@@ -68,7 +69,7 @@ function DashboardPage() {
           </div>
           <div className="flex items-center gap-3">
             <span className="hidden text-sm text-muted-foreground sm:block">{account?.fullName}</span>
-            {(role === "chief_warden" || role === "warden") && <Button variant="ghost" size="sm" className="gap-2" onClick={() => setSettingsOpen(true)}><Settings className="size-4" /> Settings</Button>}
+            {role && role !== "watchman" && <Button variant="ghost" size="sm" className="gap-2" onClick={() => setSettingsOpen(true)}><Settings className="size-4" /> Settings</Button>}
             <Button variant="outline" size="sm" className="gap-2" onClick={() => void handleSignOut()}><LogOut className="size-4" /> Sign out</Button>
           </div>
         </div>
@@ -87,6 +88,7 @@ function DashboardPage() {
         {role === "chief_warden" && <ChiefWardenWorkspace />}
       </main>
       {account && (role === "chief_warden" || role === "warden") && <SettingsDialog key={account.fullName} account={account} open={settingsOpen} onOpenChange={setSettingsOpen} />}
+      {role === "student" && <StudentPlacementDialog open={settingsOpen} onOpenChange={setSettingsOpen} />}
     </div>
   );
 }

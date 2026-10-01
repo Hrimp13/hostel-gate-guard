@@ -9,4 +9,4 @@
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
 
-- Student identity and parent contact fields are immutable from student-facing code; only private photo uploads are self-service, while Chief Wardens control placement corrections through audited RPCs. This prevents students from changing verified records.
+- Student identity and parent contact fields are immutable from student-facing code; students may change only their photo and block/room/floor/year via audited SECURITY DEFINER RPCs, and Chief Wardens manage blocks and placements through audited RPCs. This keeps verified records trustworthy.
