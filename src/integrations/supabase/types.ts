@@ -665,6 +665,7 @@ export type Database = {
         Args: { _action: string; _reason?: string; _req: string }
         Returns: Json
       }
+      hpms_delete_block: { Args: { _id: string }; Returns: undefined }
       hpms_my_notifications: {
         Args: never
         Returns: {
@@ -686,6 +687,10 @@ export type Database = {
       hpms_my_requests: { Args: never; Returns: Json }
       hpms_recent_scans: { Args: never; Returns: Json }
       hpms_request_json: { Args: { _req: string }; Returns: Json }
+      hpms_save_block: {
+        Args: { _code: string; _floors: number; _id: string; _name: string }
+        Returns: string
+      }
       hpms_scan: { Args: { _code: string; _commit: boolean }; Returns: Json }
       hpms_submit_permission:
         | {
@@ -712,6 +717,15 @@ export type Database = {
             Returns: string
           }
       hpms_update_my_photo: { Args: { _photo_url: string }; Returns: undefined }
+      hpms_update_my_placement: {
+        Args: {
+          _block: string
+          _floor: number
+          _room_number: string
+          _year: number
+        }
+        Returns: undefined
+      }
       hpms_update_student_placement: {
         Args: {
           _block: string
