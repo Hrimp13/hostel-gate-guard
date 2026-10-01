@@ -1,6 +1,6 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useState } from "react";
 import { KeyRound, Loader2, UserRound } from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -41,6 +41,20 @@ function OnboardingPage() {
   const [photo, setPhoto] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const { data: placement } = useQuery({
+    queryKey: ["student-placement", account?.userId],
+    enabled: account?.role === "student",
+    queryFn: async () => {
+      if (!account) throw new Error("Account unavailable");
+      const { data, error: placementError } = await supabase
+        .from("students")
+        .select("year, hostel_blocks(name), rooms(room_number)")
+        .eq("user_id", account.userId)
+        .single();
+      if (placementError) throw placementError;
+      return data;
+    },
+  });
 
   if (isLoading || !account) {
     return (
@@ -52,20 +66,6 @@ function OnboardingPage() {
 
   const needsPassword = account.mustChangePassword;
   const needsProfile = account.role === "student" && !account.onboardingComplete;
-  const { data: placement } = useQuery({
-    queryKey: ["student-placement", account.userId],
-    enabled: account.role === "student",
-    queryFn: async () => {
-      const { data, error: placementError } = await supabase
-        .from("students")
-        .select("year, hostel_blocks(name), rooms(room_number)")
-        .eq("user_id", account.userId)
-        .single();
-      if (placementError) throw placementError;
-      return data;
-    },
-  });
-
   if (!needsPassword && !needsProfile) {
     void navigate({ to: "/dashboard", replace: true });
     return null;
