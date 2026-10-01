@@ -91,6 +91,8 @@ function OnboardingPage() {
 
   async function handleProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!photo) return setError("Upload a clear profile photograph to continue.");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(photo.type) || photo.size > 5 * 1024 * 1024) return setError("Use a JPG, PNG, or WebP photograph smaller than 5 MB.");
     setBusy(true);
     setError("");
     let photoPath: string | null = null;
@@ -169,7 +171,7 @@ function OnboardingPage() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="photo">Profile photograph</Label>
-                <Input id="photo" type="file" accept="image/*" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
+                <Input id="photo" type="file" accept="image/jpeg,image/png,image/webp" required onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
                  <p className="text-xs text-muted-foreground">Used on your pass and at the gate. Ask the Chief Warden to correct block, room, year, or verified contact details.</p>
               </div>
               <Button type="submit" className="w-full" disabled={busy}>

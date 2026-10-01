@@ -88,6 +88,7 @@ export function ChiefWardenWorkspace() {
     try {
       let photoPath: string | null = null;
       if (editPhoto) {
+        if (!["image/jpeg", "image/png", "image/webp"].includes(editPhoto.type) || editPhoto.size > 5 * 1024 * 1024) throw new Error("Use a JPG, PNG, or WebP photograph smaller than 5 MB");
         if (!editing.user_id) throw new Error("This student does not have a linked account");
         const ext = editPhoto.name.split(".").pop()?.toLowerCase() ?? "jpg";
         photoPath = `${editing.user_id}/profile.${ext}`;
