@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { AlertTriangle, CheckCircle, Clock, Users, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle, Clock, Eye, Users, XCircle } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Metric, NotificationsCard, StatusBadge, StudentPhoto } from "./shared";
+import { Metric, NotificationsCard, RequestDetailsDialog, StatusBadge, StudentPhoto } from "./shared";
 import { rpc, type ReqJson } from "@/lib/hpms-data";
 import { formatDateTime, TYPE_LABEL } from "@/lib/hpms";
 
@@ -19,6 +19,7 @@ export function RequestList({ requests, canAct }: { requests: ReqJson[]; canAct:
   const [search, setSearch] = useState("");
   const [rejecting, setRejecting] = useState<ReqJson | null>(null);
   const [reason, setReason] = useState("");
+  const [viewing, setViewing] = useState<ReqJson | null>(null);
 
   const list = useMemo(() => requests.filter((r) =>
     (filter === "all" || r.status === filter) &&
@@ -58,18 +59,23 @@ export function RequestList({ requests, canAct }: { requests: ReqJson[]; canAct:
               <p>{TYPE_LABEL[r.permission_type]} → <b>{r.destination}</b> · {r.reason}</p>
               <p className="text-xs text-muted-foreground">Out {formatDateTime(r.out_at)} · Return {formatDateTime(r.expected_return_at)} · Late returns {r.student.late_count}</p>
               {r.student.parent_mobile && <p className="text-xs">Parent: {r.student.parent_mobile}</p>}
+              {r.chosen_warden && <p className="text-xs text-muted-foreground">Sent to: {r.chosen_warden}</p>}
               {r.qr && <p className="font-mono text-xs text-muted-foreground">{r.qr.code}</p>}
             </div>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" className="gap-1" onClick={() => setViewing(r)}><Eye className="size-4" /> View</Button>
             {canAct && (
-              <div className="flex flex-wrap gap-2">
+              <>
                 {r.status === "pending" && <><Button size="sm" onClick={() => void act(r, "approve")}>Approve</Button>
                   <Button size="sm" variant="outline" onClick={() => { setReason(""); setRejecting(r); }}>Reject</Button></>}
                 {(r.status === "approved" || r.status === "pending") && <Button size="sm" variant="destructive" onClick={() => void act(r, "cancel", "Cancelled at parent's request")}>Cancel by Parent</Button>}
-              </div>
+              </>
             )}
+            </div>
           </div>
         ))}
       </CardContent>
+      <RequestDetailsDialog request={viewing} onClose={() => setViewing(null)} />
       <Dialog open={!!rejecting} onOpenChange={(o) => !o && setRejecting(null)}>
         <DialogContent>
           <DialogHeader><DialogTitle>Reject request</DialogTitle></DialogHeader>
