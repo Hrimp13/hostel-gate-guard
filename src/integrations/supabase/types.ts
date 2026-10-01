@@ -687,6 +687,17 @@ export type Database = {
         }
         Returns: string
       }
+      hpms_update_my_photo: { Args: { _photo_url: string }; Returns: undefined }
+      hpms_update_student_placement: {
+        Args: {
+          _block: string
+          _photo_url?: string
+          _room: string
+          _student: string
+          _year: number
+        }
+        Returns: undefined
+      }
       hpms_warden_requests: { Args: never; Returns: Json }
       resolve_login_identifier: {
         Args: { _identifier: string }

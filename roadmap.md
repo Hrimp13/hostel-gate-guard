@@ -3,4 +3,4 @@
 - [x] Add secure permission, QR, scan, notification, audit, storage, and realtime operations
 - [x] Add administration imports and exports
 - [x] Verify role flows end-to-end against the live database
-- [ ] Real parent SMS delivery (needs an SMS provider account; messages are logged for now)
+- [ ] Connect the parent SMS provider API when supplied; approval and late-return messages remain active as logged examples meanwhile

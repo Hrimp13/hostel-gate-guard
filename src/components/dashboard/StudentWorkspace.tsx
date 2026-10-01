@@ -2,7 +2,7 @@ import { FormEvent, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { QRCodeSVG } from "qrcode.react";
 import { toast } from "sonner";
-import { Clock, History, PlusCircle, QrCode } from "lucide-react";
+import { Clock, Eye, History, PlusCircle, QrCode } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -36,6 +36,7 @@ export function StudentWorkspace() {
   const [category, setCategory] = useState("Medical");
   const [times, setTimes] = useState(defaultTimes);
   const [busy, setBusy] = useState(false);
+  const [viewing, setViewing] = useState<ReqJson | null>(null);
 
   const active = requests.find((r) => r.qr && ["approved", "outside"].includes(r.status));
   const pending = requests.filter((r) => r.status === "pending").length;
@@ -99,10 +100,10 @@ export function StudentWorkspace() {
             </CardHeader>
             <CardContent className="overflow-x-auto">
               <Table>
-                <TableHeader><TableRow><TableHead>Type</TableHead><TableHead>Destination</TableHead><TableHead>Out</TableHead><TableHead>Return</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
+                <TableHeader><TableRow><TableHead>Type</TableHead><TableHead>Destination</TableHead><TableHead>Out</TableHead><TableHead>Return</TableHead><TableHead>Status</TableHead><TableHead><span className="sr-only">View</span></TableHead></TableRow></TableHeader>
                 <TableBody>
-                  {isLoading && <TableRow><TableCell colSpan={5}>Loading…</TableCell></TableRow>}
-                  {!isLoading && requests.length === 0 && <TableRow><TableCell colSpan={5} className="text-muted-foreground">No requests yet.</TableCell></TableRow>}
+                  {isLoading && <TableRow><TableCell colSpan={6}>Loading…</TableCell></TableRow>}
+                  {!isLoading && requests.length === 0 && <TableRow><TableCell colSpan={6} className="text-muted-foreground">No requests yet.</TableCell></TableRow>}
                   {requests.map((r) => (
                     <TableRow key={r.id}>
                       <TableCell>{TYPE_LABEL[r.permission_type]}</TableCell>
@@ -110,6 +111,7 @@ export function StudentWorkspace() {
                       <TableCell>{formatDateTime(r.out_at)}</TableCell>
                       <TableCell>{formatDateTime(r.expected_return_at)}</TableCell>
                       <TableCell><StatusBadge status={r.status} />{r.rejection_reason && <p className="mt-1 text-xs text-muted-foreground">{r.rejection_reason}</p>}</TableCell>
+                      <TableCell><Button variant="ghost" size="icon" aria-label={`View ${TYPE_LABEL[r.permission_type]} request`} onClick={() => setViewing(r)}><Eye className="size-4" /></Button></TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -149,6 +151,20 @@ export function StudentWorkspace() {
             {type === "outing" && <p className="text-xs text-muted-foreground">Outings need at least 4 hours notice. Standard return is 7:00 PM.</p>}
             <Button type="submit" className="w-full" disabled={busy}>{busy ? "Submitting…" : "Submit request"}</Button>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(viewing)} onOpenChange={(next) => !next && setViewing(null)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader><DialogTitle>Permission details</DialogTitle></DialogHeader>
+          {viewing && <div className="space-y-5">
+            <div className="flex items-center gap-4 rounded-xl border p-4">
+              <StudentPhoto path={viewing.student.photo_url} name={viewing.student.full_name} className="size-20" />
+              <div><p className="font-semibold">{viewing.student.full_name}</p><p className="text-sm text-muted-foreground">{viewing.student.usn}</p><p className="text-sm">{viewing.student.block ?? "—"} · {viewing.student.room ?? "—"}</p></div>
+            </div>
+            {viewing.qr ? <div className="flex flex-col items-center gap-3 rounded-xl border p-5"><QRCodeSVG value={viewing.qr.payload || viewing.qr.code} size={190} /><p className="font-mono text-xs">{viewing.qr.code}</p><StatusBadge status={viewing.qr.status === "revoked" ? "cancelled" : viewing.status} /></div> : <div className="rounded-xl border p-5 text-center text-sm text-muted-foreground">A QR pass is created after approval.</div>}
+            <dl className="grid grid-cols-2 gap-3 text-sm"><div><dt className="text-muted-foreground">Type</dt><dd>{TYPE_LABEL[viewing.permission_type]}</dd></div><div><dt className="text-muted-foreground">Destination</dt><dd>{viewing.destination}</dd></div><div><dt className="text-muted-foreground">Out</dt><dd>{formatDateTime(viewing.out_at)}</dd></div><div><dt className="text-muted-foreground">Return</dt><dd>{formatDateTime(viewing.expected_return_at)}</dd></div></dl>
+          </div>}
         </DialogContent>
       </Dialog>
     </div>

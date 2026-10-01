@@ -1,5 +1,5 @@
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { FormEvent, useState } from "react";
 import { KeyRound, Loader2, UserRound } from "lucide-react";
 
@@ -38,11 +38,23 @@ function OnboardingPage() {
 
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [mobile, setMobile] = useState("");
-  const [parentMobile, setParentMobile] = useState("");
   const [photo, setPhoto] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const { data: placement } = useQuery({
+    queryKey: ["student-placement", account?.userId],
+    enabled: account?.role === "student",
+    queryFn: async () => {
+      if (!account) throw new Error("Account unavailable");
+      const { data, error: placementError } = await supabase
+        .from("students")
+        .select("year, hostel_blocks(name), rooms(room_number)")
+        .eq("user_id", account.userId)
+        .single();
+      if (placementError) throw placementError;
+      return data;
+    },
+  });
 
   if (isLoading || !account) {
     return (
@@ -54,7 +66,6 @@ function OnboardingPage() {
 
   const needsPassword = account.mustChangePassword;
   const needsProfile = account.role === "student" && !account.onboardingComplete;
-
   if (!needsPassword && !needsProfile) {
     void navigate({ to: "/dashboard", replace: true });
     return null;
@@ -80,6 +91,8 @@ function OnboardingPage() {
 
   async function handleProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!photo) return setError("Upload a clear profile photograph to continue.");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(photo.type) || photo.size > 5 * 1024 * 1024) return setError("Use a JPG, PNG, or WebP photograph smaller than 5 MB.");
     setBusy(true);
     setError("");
     let photoPath: string | null = null;
@@ -96,12 +109,12 @@ function OnboardingPage() {
       }
     }
 
-    const studentUpdate: { mobile?: string; parent_mobile?: string; photo_url?: string } = {};
-    if (mobile.trim()) studentUpdate["mobile"] = mobile.trim();
-    if (parentMobile.trim()) studentUpdate["parent_mobile"] = parentMobile.trim();
-    if (photoPath) studentUpdate["photo_url"] = photoPath;
-    if (Object.keys(studentUpdate).length) {
-      await supabase.from("students").update(studentUpdate).eq("user_id", account!.userId);
+    if (photoPath) {
+      const { error: photoError } = await supabase.rpc("hpms_update_my_photo", { _photo_url: photoPath });
+      if (photoError) {
+        setBusy(false);
+        return setError("The photograph could not be linked to your profile.");
+      }
     }
 
     await supabase
@@ -125,7 +138,7 @@ function OnboardingPage() {
           <CardDescription>
             {needsPassword
               ? "Your account was issued with a temporary password. Choose a private one to continue."
-              : "Add your contact details and a clear photograph used for gate verification."}
+               : "Upload a clear photograph used for gate verification. Your verified hostel details are managed by the Chief Warden."}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -151,18 +164,15 @@ function OnboardingPage() {
             </form>
           ) : (
             <form onSubmit={handleProfile} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="mobile">Your mobile number</Label>
-                <Input id="mobile" value={mobile} onChange={(e) => setMobile(e.target.value)} placeholder="Leave blank to keep existing" />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="parent-mobile">Parent mobile number</Label>
-                <Input id="parent-mobile" value={parentMobile} onChange={(e) => setParentMobile(e.target.value)} placeholder="Leave blank to keep existing" />
+              <div className="grid grid-cols-3 gap-3 rounded-xl border bg-muted/40 p-4 text-sm">
+                <div><p className="text-xs text-muted-foreground">Block</p><p className="font-medium">{placement?.hostel_blocks?.name ?? "—"}</p></div>
+                <div><p className="text-xs text-muted-foreground">Room</p><p className="font-medium">{placement?.rooms?.room_number ?? "—"}</p></div>
+                <div><p className="text-xs text-muted-foreground">Year</p><p className="font-medium">{placement?.year ?? "—"}</p></div>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="photo">Profile photograph</Label>
-                <Input id="photo" type="file" accept="image/*" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
-                <p className="text-xs text-muted-foreground">Used on your pass and at the gate for identity checks.</p>
+                <Input id="photo" type="file" accept="image/jpeg,image/png,image/webp" required onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
+                 <p className="text-xs text-muted-foreground">Used on your pass and at the gate. Ask the Chief Warden to correct block, room, year, or verified contact details.</p>
               </div>
               <Button type="submit" className="w-full" disabled={busy}>
                 {busy ? "Saving..." : "Finish setup"}
