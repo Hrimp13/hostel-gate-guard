@@ -2,11 +2,14 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { AlertTriangle, Clock, Download, FileSpreadsheet, QrCode, ShieldCheck, Upload, UserCog, Users } from "lucide-react";
+import { AlertTriangle, Clock, Download, FileSpreadsheet, Pencil, QrCode, ShieldCheck, Upload, UserCog, Users } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Metric, StudentPhoto } from "./shared";
@@ -15,10 +18,11 @@ import { rpc, type ReqJson } from "@/lib/hpms-data";
 import { formatDateTime, STATUS_LABEL, TYPE_LABEL } from "@/lib/hpms";
 import { exportExcel, exportPdf, readWorkbook } from "@/lib/exporters";
 import { importAccounts } from "@/lib/import.functions";
+import { supabase } from "@/integrations/supabase/client";
 
 type Overview = {
   students: number; wardens: number; security: number; outside: number; pending: number; late_today: number; scans_today: number;
-  student_list: { id: string; full_name: string; usn: string; email: string; mobile: string; branch: string; year: number; block: string | null; room: string | null; late_count: number; photo_url: string | null; username: string | null }[];
+  student_list: { id: string; user_id: string | null; full_name: string; usn: string; email: string; mobile: string; branch: string; year: number; block_id: string | null; block: string | null; room_id: string | null; room: string | null; late_count: number; photo_url: string | null; username: string | null }[];
   warden_list: { id: string; full_name: string; email: string; phone: string; status: string; username: string | null; blocks: string | null }[];
   security_list: { id: string; full_name: string; phone: string; status: string; username: string | null }[];
   requests: ReqJson[];
@@ -35,6 +39,20 @@ export function ChiefWardenWorkspace() {
   const [search, setSearch] = useState("");
   const [creds, setCreds] = useState<Cred[]>([]);
   const [importing, setImporting] = useState(false);
+  const [editing, setEditing] = useState<Overview["student_list"][number] | null>(null);
+  const [editBlock, setEditBlock] = useState("");
+  const [editRoom, setEditRoom] = useState("");
+  const [editYear, setEditYear] = useState("1");
+  const [editPhoto, setEditPhoto] = useState<File | null>(null);
+  const [saving, setSaving] = useState(false);
+  const { data: placements = { blocks: [], rooms: [] } } = useQuery({ queryKey: ["placements"], queryFn: async () => {
+    const [{ data: blocks, error: blockError }, { data: rooms, error: roomError }] = await Promise.all([
+      supabase.from("hostel_blocks").select("id,name").order("name"),
+      supabase.from("rooms").select("id,block_id,room_number,floor").order("room_number"),
+    ]);
+    if (blockError) throw blockError; if (roomError) throw roomError;
+    return { blocks: blocks ?? [], rooms: rooms ?? [] };
+  } });
 
   if (isLoading) return <p className="text-sm text-muted-foreground">Loading overview…</p>;
   if (error || !data) return <p className="text-sm text-destructive">Could not load the overview: {(error as Error)?.message}</p>;
@@ -60,6 +78,29 @@ export function ChiefWardenWorkspace() {
     finally { setImporting(false); }
   }
 
+  function beginEdit(student: Overview["student_list"][number]) {
+    setEditing(student); setEditBlock(student.block_id ?? ""); setEditRoom(student.room_id ?? ""); setEditYear(String(student.year)); setEditPhoto(null);
+  }
+
+  async function saveStudent() {
+    if (!editing || !editBlock || !editRoom) return toast.error("Select a block and room");
+    setSaving(true);
+    try {
+      let photoPath: string | null = null;
+      if (editPhoto) {
+        if (!editing.user_id) throw new Error("This student does not have a linked account");
+        const ext = editPhoto.name.split(".").pop()?.toLowerCase() ?? "jpg";
+        photoPath = `${editing.user_id}/profile.${ext}`;
+        const { error: uploadError } = await supabase.storage.from("student-photos").upload(photoPath, editPhoto, { upsert: true, contentType: editPhoto.type });
+        if (uploadError) throw uploadError;
+      }
+      const { error: updateError } = await supabase.rpc("hpms_update_student_placement", { _student: editing.id, _block: editBlock, _room: editRoom, _year: Number(editYear), _photo_url: photoPath });
+      if (updateError) throw updateError;
+      toast.success("Student placement updated"); setEditing(null); await qc.invalidateQueries();
+    } catch (e) { toast.error((e as Error).message); }
+    finally { setSaving(false); }
+  }
+
   return (
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
@@ -81,14 +122,15 @@ export function ChiefWardenWorkspace() {
           <Card className="rounded-2xl"><CardHeader className="flex flex-row items-center justify-between gap-3"><CardTitle>Student directory</CardTitle>
             <Input placeholder="Search name, USN or room" value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-xs" /></CardHeader>
             <CardContent className="overflow-x-auto"><Table>
-              <TableHeader><TableRow><TableHead>Student</TableHead><TableHead>USN</TableHead><TableHead>Branch / Year</TableHead><TableHead>Block / Room</TableHead><TableHead>Late</TableHead></TableRow></TableHeader>
+              <TableHeader><TableRow><TableHead>Student</TableHead><TableHead>USN</TableHead><TableHead>Branch / Year</TableHead><TableHead>Block / Room</TableHead><TableHead>Late</TableHead><TableHead><span className="sr-only">Edit</span></TableHead></TableRow></TableHeader>
               <TableBody>{students.map((s) => (
                 <TableRow key={s.id}>
                   <TableCell><div className="flex items-center gap-3"><StudentPhoto path={s.photo_url} name={s.full_name} /><div><p className="font-medium">{s.full_name}</p><p className="text-xs text-muted-foreground">{s.email}</p></div></div></TableCell>
                   <TableCell>{s.usn}</TableCell><TableCell>{s.branch} · Y{s.year}</TableCell><TableCell>{s.block ?? "—"} · {s.room ?? "—"}</TableCell>
                   <TableCell>{s.late_count >= 3 ? <Badge variant="destructive">High risk ({s.late_count})</Badge> : s.late_count}</TableCell>
+                   <TableCell><Button variant="ghost" size="icon" aria-label={`Edit ${s.full_name}`} onClick={() => beginEdit(s)}><Pencil className="size-4" /></Button></TableCell>
                 </TableRow>))}
-                {students.length === 0 && <TableRow><TableCell colSpan={5} className="text-muted-foreground">No students found.</TableCell></TableRow>}
+                {students.length === 0 && <TableRow><TableCell colSpan={6} className="text-muted-foreground">No students found.</TableCell></TableRow>}
               </TableBody></Table></CardContent></Card>
         </TabsContent>
 
@@ -159,6 +201,19 @@ export function ChiefWardenWorkspace() {
           </Table></CardContent></Card>
         </TabsContent>
       </Tabs>
+      <Dialog open={Boolean(editing)} onOpenChange={(next) => !next && setEditing(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Edit student placement</DialogTitle></DialogHeader>
+          {editing && <div className="space-y-4">
+            <div className="flex items-center gap-3 rounded-xl border p-3"><StudentPhoto path={editing.photo_url} name={editing.full_name} className="size-16" /><div><p className="font-medium">{editing.full_name}</p><p className="text-sm text-muted-foreground">{editing.usn} · {editing.branch}</p></div></div>
+            <div className="space-y-2"><Label>Block</Label><Select value={editBlock} onValueChange={(value) => { setEditBlock(value); setEditRoom(""); }}><SelectTrigger><SelectValue placeholder="Select block" /></SelectTrigger><SelectContent>{placements.blocks.map((b) => <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>)}</SelectContent></Select></div>
+            <div className="space-y-2"><Label>Room</Label><Select value={editRoom} onValueChange={setEditRoom}><SelectTrigger><SelectValue placeholder="Select room" /></SelectTrigger><SelectContent>{placements.rooms.filter((r) => r.block_id === editBlock).map((r) => <SelectItem key={r.id} value={r.id}>{r.room_number} · Floor {r.floor}</SelectItem>)}</SelectContent></Select></div>
+            <div className="space-y-2"><Label htmlFor="student-year">Year</Label><Input id="student-year" type="number" min={1} max={6} value={editYear} onChange={(e) => setEditYear(e.target.value)} /></div>
+            <div className="space-y-2"><Label htmlFor="student-photo">Replace photograph</Label><Input id="student-photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setEditPhoto(e.target.files?.[0] ?? null)} /><p className="text-xs text-muted-foreground">Name, USN, contacts, email, and branch stay locked to the verified import.</p></div>
+            <Button className="w-full" disabled={saving} onClick={() => void saveStudent()}>{saving ? "Saving…" : "Save changes"}</Button>
+          </div>}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
