@@ -35,19 +35,19 @@ const SCAN_LABEL: Record<string, string> = {
   DENIED_USED: "Denied – pass already used", DENIED_CANCELLED: "Denied – pass cancelled", INVALID: "Invalid code",
 };
 function actionTone(a: string, m: Record<string, unknown>) {
-  const r = String(m.result ?? "");
+  const r = String(m["result"] ?? "");
   if (a.endsWith("reject") || a.endsWith("cancel") || a.endsWith("deleted") || r.startsWith("DENIED") || r.includes("LATE")) return "destructive" as const;
   if (a.endsWith("approve") || r.endsWith("RECORDED")) return "default" as const;
   return "secondary" as const;
 }
 function auditDetails(m: Record<string, unknown>) {
   const parts: string[] = [];
-  if (m.student) parts.push(`Student ${String(m.student)}`);
-  if (m.result) parts.push(SCAN_LABEL[String(m.result)] ?? String(m.result));
-  if (m.reason) parts.push(`Reason: ${String(m.reason)}`);
-  if (m.name) parts.push(`${String(m.name)}${m.code ? ` (${String(m.code)})` : ""}${m.floors ? ` · ${String(m.floors)} floors` : ""}`);
-  if (m.room) parts.push(`Room ${String(m.room)}${m.floor !== undefined ? ` · Floor ${String(m.floor)}` : ""}${m.year ? ` · Year ${String(m.year)}` : ""}`);
-  if (m.requests_removed !== undefined) parts.push(`${String(m.requests_removed)} old requests removed`);
+  if (m["student"]) parts.push(`Student ${String(m["student"])}`);
+  if (m["result"]) parts.push(SCAN_LABEL[String(m["result"])] ?? String(m["result"]));
+  if (m["reason"]) parts.push(`Reason: ${String(m["reason"])}`);
+  if (m["name"]) parts.push(`${String(m["name"])}${m["code"] ? ` (${String(m["code"])})` : ""}${m["floors"] ? ` · ${String(m["floors"])} floors` : ""}`);
+  if (m["room"]) parts.push(`Room ${String(m["room"])}${m["floor"] !== undefined ? ` · Floor ${String(m["floor"])}` : ""}${m["year"] ? ` · Year ${String(m["year"])}` : ""}`);
+  if (m["requests_removed"] !== undefined) parts.push(`${String(m["requests_removed"])} old requests removed`);
   return parts.join(" · ") || "—";
 }
 
