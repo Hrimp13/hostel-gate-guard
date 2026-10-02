@@ -73,6 +73,7 @@ export type Database = {
           gender: string
           id: string
           name: string
+          rooms_per_floor: number
           updated_at: string
         }
         Insert: {
@@ -82,6 +83,7 @@ export type Database = {
           gender?: string
           id?: string
           name: string
+          rooms_per_floor?: number
           updated_at?: string
         }
         Update: {
@@ -91,6 +93,7 @@ export type Database = {
           gender?: string
           id?: string
           name?: string
+          rooms_per_floor?: number
           updated_at?: string
         }
         Relationships: []
@@ -685,12 +688,25 @@ export type Database = {
         }
       }
       hpms_my_requests: { Args: never; Returns: Json }
+      hpms_old_records: { Args: { _months?: number }; Returns: Json }
+      hpms_purge_old: { Args: { _months?: number }; Returns: number }
       hpms_recent_scans: { Args: never; Returns: Json }
       hpms_request_json: { Args: { _req: string }; Returns: Json }
-      hpms_save_block: {
-        Args: { _code: string; _floors: number; _id: string; _name: string }
-        Returns: string
-      }
+      hpms_save_block:
+        | {
+            Args: { _code: string; _floors: number; _id: string; _name: string }
+            Returns: string
+          }
+        | {
+            Args: {
+              _code: string
+              _floors: number
+              _id: string
+              _name: string
+              _rooms_per_floor: number
+            }
+            Returns: string
+          }
       hpms_scan: { Args: { _code: string; _commit: boolean }; Returns: Json }
       hpms_submit_permission:
         | {
