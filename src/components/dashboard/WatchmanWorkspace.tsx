@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Camera, CameraOff, LogIn, LogOut } from "lucide-react";
+import { Camera, CameraOff, CheckCircle2, LogIn, LogOut, XCircle } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -83,8 +83,14 @@ export function WatchmanWorkspace() {
         </Card>
 
         {scan && (
-          <Card className={`rounded-2xl ${denied ? "border-destructive" : "border-primary"}`}>
-            <CardHeader><CardTitle className={denied ? "text-destructive" : ""}>{MESSAGES[scan.result] ?? (scan.result === "READY_OUT" ? "VALID – READY FOR EXIT" : "VALID – READY FOR RETURN")}</CardTitle></CardHeader>
+          <Card className={`overflow-hidden rounded-2xl border-4 ${denied ? "border-destructive" : "border-success"}`}>
+            <div className={`flex items-center gap-4 p-6 ${denied ? "bg-destructive text-destructive-foreground" : "bg-success text-success-foreground"}`} role="status">
+              {denied ? <XCircle className="size-16 shrink-0" /> : <CheckCircle2 className="size-16 shrink-0" />}
+              <div>
+                <p className="text-3xl font-extrabold tracking-wide">{denied ? "✗ STOP" : "✓ ALLOW"}</p>
+                <p className="text-sm font-semibold opacity-90">{MESSAGES[scan.result] ?? (scan.result === "READY_OUT" ? "ENTRY ACCEPTED – READY FOR EXIT" : "ENTRY ACCEPTED – READY FOR RETURN")}</p>
+              </div>
+            </div>
             {r && (
               <CardContent className="flex flex-col gap-5 sm:flex-row">
                 <div className="space-y-1"><StudentPortrait path={r.student.photo_url} name={r.student.full_name} className="h-64 w-full sm:w-52" /><p className="text-center text-xs text-muted-foreground">Match this face with the student before allowing exit</p></div>
@@ -103,7 +109,7 @@ export function WatchmanWorkspace() {
             )}
             {(scan.result === "READY_OUT" || scan.result === "READY_IN") && (
               <CardContent>
-                <Button size="lg" className="w-full gap-2" onClick={() => void commit()}>
+                <Button size="lg" className="h-14 w-full gap-2 bg-success text-lg text-success-foreground hover:bg-success/90" onClick={() => void commit()}>
                   {scan.result === "READY_OUT" ? <><LogOut className="size-4" /> Verify OUT</> : <><LogIn className="size-4" /> Verify IN</>}
                 </Button>
               </CardContent>
@@ -119,7 +125,7 @@ export function WatchmanWorkspace() {
           {logs.map((l) => (
             <div key={l.id} className="flex items-center justify-between rounded-xl border p-3 text-sm">
               <div><p className="font-medium">{l.name}</p><p className="text-xs text-muted-foreground">{l.usn} · {formatDateTime(l.scanned_at)}</p></div>
-              <span className="text-xs font-semibold uppercase">{l.scan_type === "exit" ? "OUT" : "IN"}</span>
+              <span className={`rounded-md px-2 py-1 text-xs font-bold uppercase ${l.scan_type === "exit" ? "bg-warning/20 text-warning-foreground" : "bg-success/15 text-success"}`}>{l.scan_type === "exit" ? "OUT" : "IN"}</span>
             </div>
           ))}
         </CardContent>

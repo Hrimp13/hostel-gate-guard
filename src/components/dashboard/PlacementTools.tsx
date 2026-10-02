@@ -12,11 +12,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
-type Block = { id: string; name: string; code: string; floors: number };
+type Block = { id: string; name: string; code: string; floors: number; rooms_per_floor: number };
 
 export function useBlocks() {
   return useQuery({ queryKey: ["blocks-full"], queryFn: async () => {
-    const { data, error } = await supabase.from("hostel_blocks").select("id,name,code,floors").order("name");
+    const { data, error } = await supabase.from("hostel_blocks").select("id,name,code,floors,rooms_per_floor").order("name");
     if (error) throw error;
     return (data ?? []) as Block[];
   } });
@@ -33,7 +33,7 @@ export function BlocksManager() {
     if (!edit) return;
     setSaving(true);
     try {
-      await rpc("hpms_save_block", { _id: edit.id ?? null, _name: edit.name ?? "", _code: edit.code ?? "", _floors: Number(edit.floors ?? 1) });
+      await rpc("hpms_save_block", { _id: edit.id ?? null, _name: edit.name ?? "", _code: edit.code ?? "", _floors: Number(edit.floors ?? 1), _rooms_per_floor: Number(edit.rooms_per_floor ?? 10) });
       toast.success("Block saved"); setEdit(null); await qc.invalidateQueries();
     } catch (e) { toast.error((e as Error).message); } finally { setSaving(false); }
   }
@@ -46,10 +46,10 @@ export function BlocksManager() {
   return (
     <Card className="rounded-2xl">
       <CardHeader className="flex flex-row items-center justify-between"><CardTitle>Hostel blocks ({blocks.length})</CardTitle>
-        <Button className="gap-2" onClick={() => setEdit({ name: "", code: "", floors: 3 })}><Plus className="size-4" /> Add block</Button></CardHeader>
+        <Button className="gap-2" onClick={() => setEdit({ name: "", code: "", floors: 3, rooms_per_floor: 10 })}><Plus className="size-4" /> Add block</Button></CardHeader>
       <CardContent className="overflow-x-auto"><Table>
-        <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Code</TableHead><TableHead>Floors</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
-        <TableBody>{blocks.map((b) => <TableRow key={b.id}><TableCell>{b.name}</TableCell><TableCell>{b.code}</TableCell><TableCell>{b.floors}</TableCell>
+        <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Code</TableHead><TableHead>Floors</TableHead><TableHead>Rooms per floor</TableHead><TableHead>Total rooms</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
+        <TableBody>{blocks.map((b) => <TableRow key={b.id}><TableCell>{b.name}</TableCell><TableCell>{b.code}</TableCell><TableCell>{b.floors}</TableCell><TableCell>{b.rooms_per_floor}</TableCell><TableCell>{b.floors * b.rooms_per_floor}</TableCell>
           <TableCell className="text-right"><Button variant="ghost" size="icon" aria-label={`Edit ${b.name}`} onClick={() => setEdit(b)}><Pencil className="size-4" /></Button>
             <Button variant="ghost" size="icon" aria-label={`Delete ${b.name}`} onClick={() => void remove(b)}><Trash2 className="size-4 text-destructive" /></Button></TableCell></TableRow>)}</TableBody>
       </Table></CardContent>
@@ -57,9 +57,10 @@ export function BlocksManager() {
         <DialogContent><DialogHeader><DialogTitle>{edit?.id ? "Edit block" : "Add block"}</DialogTitle></DialogHeader>
           {edit && <div className="space-y-4">
             <div className="space-y-2"><Label htmlFor="bn">Block name</Label><Input id="bn" value={edit.name ?? ""} onChange={(e) => setEdit({ ...edit, name: e.target.value })} placeholder="G Block" /></div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-3 gap-3">
               <div className="space-y-2"><Label htmlFor="bc">Code</Label><Input id="bc" value={edit.code ?? ""} onChange={(e) => setEdit({ ...edit, code: e.target.value })} placeholder="G" /></div>
               <div className="space-y-2"><Label htmlFor="bf">Floors</Label><Input id="bf" type="number" min={1} max={30} value={edit.floors ?? 1} onChange={(e) => setEdit({ ...edit, floors: Number(e.target.value) })} /></div>
+              <div className="space-y-2"><Label htmlFor="br">Rooms per floor</Label><Input id="br" type="number" min={1} max={200} value={edit.rooms_per_floor ?? 10} onChange={(e) => setEdit({ ...edit, rooms_per_floor: Number(e.target.value) })} /></div>
             </div>
             <Button className="w-full" disabled={saving} onClick={() => void save()}>{saving ? "Saving…" : "Save"}</Button>
           </div>}
