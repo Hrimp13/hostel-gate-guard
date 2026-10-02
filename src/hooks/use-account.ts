@@ -22,10 +22,13 @@ export function useAccount() {
       const user = auth.user;
       if (!user) return null;
 
-      const [{ data: profile }, { data: roleRow }] = await Promise.all([
+      const [{ data: profile, error: pErr }, { data: roleRow, error: rErr }] = await Promise.all([
         supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
         supabase.from("user_roles").select("role").eq("user_id", user.id).maybeSingle(),
       ]);
+      // Throw so React Query keeps the last good account instead of flashing "No role".
+      if (pErr) throw pErr;
+      if (rErr) throw rErr;
 
       return {
         userId: user.id,
@@ -38,7 +41,9 @@ export function useAccount() {
         onboardingComplete: profile?.onboarding_complete ?? true,
       };
     },
-    staleTime: 30_000,
+    staleTime: 5 * 60_000,
+    retry: 3,
+    placeholderData: (prev) => prev,
   });
 }
 

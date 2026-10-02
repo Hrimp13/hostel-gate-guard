@@ -71,6 +71,13 @@
       "when": 1790885814876,
       "tag": "0009_outing_same_day_return",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1790967201897,
+      "tag": "0010_rooms_per_floor_notify_retention",
+      "breakpoints": true
     }
   ]
 }

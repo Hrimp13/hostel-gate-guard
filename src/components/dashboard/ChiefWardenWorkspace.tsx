@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Metric, StudentPhoto } from "./shared";
+import { Metric, NotificationsCard, StudentPhoto } from "./shared";
 import { RequestList } from "./WardenWorkspace";
 import { rpc, type ReqJson } from "@/lib/hpms-data";
 import { formatDateTime, STATUS_LABEL, TYPE_LABEL } from "@/lib/hpms";
@@ -23,6 +23,33 @@ import { StaffManager } from "./StaffManager";
 import { BlocksManager } from "./PlacementTools";
 import { forgetPhoto } from "@/lib/hpms";
 import { supabase } from "@/integrations/supabase/client";
+
+const ACTION_LABEL: Record<string, string> = {
+  "permission.submitted": "Submitted a permission request", "permission.approve": "Approved a request", "permission.reject": "Rejected a request",
+  "permission.cancel": "Cancelled a permission", "gate.scan": "Scanned a pass at the gate", "student.self_placement": "Updated own room",
+  "student.placement_updated": "Changed a student's room", "block.created": "Added a hostel block", "block.updated": "Edited a hostel block",
+  "block.deleted": "Deleted a hostel block", "data.purged": "Cleared old records",
+};
+const SCAN_LABEL: Record<string, string> = {
+  OUT_RECORDED: "Student went out", IN_RECORDED: "Student came back", IN_RECORDED_LATE: "Student came back late",
+  DENIED_USED: "Denied – pass already used", DENIED_CANCELLED: "Denied – pass cancelled", INVALID: "Invalid code",
+};
+function actionTone(a: string, m: Record<string, unknown>) {
+  const r = String(m["result"] ?? "");
+  if (a.endsWith("reject") || a.endsWith("cancel") || a.endsWith("deleted") || r.startsWith("DENIED") || r.includes("LATE")) return "destructive" as const;
+  if (a.endsWith("approve") || r.endsWith("RECORDED")) return "default" as const;
+  return "secondary" as const;
+}
+function auditDetails(m: Record<string, unknown>) {
+  const parts: string[] = [];
+  if (m["student"]) parts.push(`Student ${String(m["student"])}`);
+  if (m["result"]) parts.push(SCAN_LABEL[String(m["result"])] ?? String(m["result"]));
+  if (m["reason"]) parts.push(`Reason: ${String(m["reason"])}`);
+  if (m["name"]) parts.push(`${String(m["name"])}${m["code"] ? ` (${String(m["code"])})` : ""}${m["floors"] ? ` · ${String(m["floors"])} floors` : ""}`);
+  if (m["room"]) parts.push(`Room ${String(m["room"])}${m["floor"] !== undefined ? ` · Floor ${String(m["floor"])}` : ""}${m["year"] ? ` · Year ${String(m["year"])}` : ""}`);
+  if (m["requests_removed"] !== undefined) parts.push(`${String(m["requests_removed"])} old requests removed`);
+  return parts.join(" · ") || "—";
+}
 
 type Overview = {
   students: number; wardens: number; security: number; outside: number; pending: number; late_today: number; scans_today: number;
@@ -134,6 +161,8 @@ export function ChiefWardenWorkspace() {
         <Metric label="QR scans today" value={data.scans_today} icon={QrCode} />
       </div>
 
+      <NotificationsCard />
+
       <Tabs defaultValue="students">
         <TabsList className="flex h-auto flex-wrap">
           {["students", "wardens", "security", "blocks", "requests", "import", "reports", "audit"].map((t) => <TabsTrigger key={t} value={t} className="capitalize">{t}</TabsTrigger>)}
@@ -201,6 +230,7 @@ export function ChiefWardenWorkspace() {
               <Button variant="outline" className="gap-2" onClick={() => void exportPdf("hpms-wardens.pdf", "HPMS warden list", wardenRows)}><Download className="size-4" /> Warden list (PDF)</Button>
               <Button variant="outline" className="gap-2" onClick={() => void exportExcel("hpms-students.xlsx", { Students: data.student_list.map((s) => ({ USN: s.usn, Name: s.full_name, Username: s.username ?? "", Email: s.email, Branch: s.branch, Year: s.year, Block: s.block ?? "", Room: s.room ?? "", "Late count": s.late_count })) })}><Download className="size-4" /> Student list (Excel)</Button>
             </CardContent></Card>
+          <RetentionCard />
           <Card className="mt-6 rounded-2xl"><CardHeader><CardTitle>Parent SMS log</CardTitle></CardHeader>
             <CardContent className="space-y-2">{data.sms.length === 0 && <p className="text-sm text-muted-foreground">No parent messages yet.</p>}
               {data.sms.map((m, i) => <div key={i} className="rounded-xl border p-3 text-sm"><p className="font-medium">{m.title}</p><p className="text-muted-foreground">{m.message}</p><p className="text-[10px] text-muted-foreground">{formatDateTime(m.created_at)}</p></div>)}</CardContent></Card>
@@ -208,8 +238,8 @@ export function ChiefWardenWorkspace() {
 
         <TabsContent value="audit">
           <Card className="rounded-2xl"><CardHeader><CardTitle>Audit log</CardTitle></CardHeader><CardContent className="overflow-x-auto"><Table>
-            <TableHeader><TableRow><TableHead>When</TableHead><TableHead>Who</TableHead><TableHead>Action</TableHead><TableHead>Details</TableHead></TableRow></TableHeader>
-            <TableBody>{data.audit.map((a, i) => <TableRow key={i}><TableCell>{formatDateTime(a.created_at)}</TableCell><TableCell>{a.actor ?? "System"}</TableCell><TableCell>{a.action}</TableCell><TableCell className="max-w-xs truncate text-xs text-muted-foreground">{JSON.stringify(a.metadata)}</TableCell></TableRow>)}
+            <TableHeader><TableRow><TableHead>When</TableHead><TableHead>Who</TableHead><TableHead>What happened</TableHead><TableHead>Details</TableHead></TableRow></TableHeader>
+            <TableBody>{data.audit.map((a, i) => <TableRow key={i}><TableCell className="whitespace-nowrap">{formatDateTime(a.created_at)}</TableCell><TableCell className="font-medium">{a.actor ?? "System"}</TableCell><TableCell><Badge variant={actionTone(a.action, a.metadata)}>{ACTION_LABEL[a.action] ?? a.action}</Badge></TableCell><TableCell className="text-sm text-muted-foreground">{auditDetails(a.metadata)}</TableCell></TableRow>)}
               {data.audit.length === 0 && <TableRow><TableCell colSpan={4} className="text-muted-foreground">No activity yet.</TableCell></TableRow>}</TableBody>
           </Table></CardContent></Card>
         </TabsContent>
@@ -228,5 +258,39 @@ export function ChiefWardenWorkspace() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+/** Every 6 months: download records older than 6 months, then clear them. */
+function RetentionCard() {
+  const qc = useQueryClient();
+  const [downloaded, setDownloaded] = useState(false);
+  const [busy, setBusy] = useState(false);
+  async function download() {
+    setBusy(true);
+    try {
+      const old = await rpc<{ requests: ReqJson[]; audit: Overview["audit"] }>("hpms_old_records", { _months: 6 });
+      await exportExcel(`hpms-archive-${new Date().toISOString().slice(0, 10)}.xlsx`, {
+        Permissions: old.requests.map((r) => ({ USN: r.student.usn, Name: r.student.full_name, Type: TYPE_LABEL[r.permission_type], Destination: r.destination, Out: formatDateTime(r.out_at), Return: formatDateTime(r.expected_return_at), Status: STATUS_LABEL[r.status] ?? r.status, "Pass code": r.qr?.code ?? "" })),
+        Activity: old.audit.map((a) => ({ When: formatDateTime(a.created_at), Who: a.actor ?? "System", Action: ACTION_LABEL[a.action] ?? a.action, Details: auditDetails(a.metadata) })),
+      });
+      setDownloaded(true); toast.success(`Archive downloaded (${old.requests.length} old requests)`);
+    } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
+  }
+  async function purge() {
+    if (!window.confirm("Permanently delete finished requests, notifications and activity older than 6 months? Students and accounts are kept.")) return;
+    setBusy(true);
+    try { const n = await rpc<number>("hpms_purge_old", { _months: 6 }); toast.success(`${n} old requests cleared`); setDownloaded(false); void qc.invalidateQueries(); }
+    catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
+  }
+  return (
+    <Card className="mt-6 rounded-2xl"><CardHeader><CardTitle>6-month data cleanup</CardTitle></CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        <p className="text-muted-foreground">Step 1: download records older than 6 months. Step 2: clear them to keep the system fast. Students, staff and photos are never deleted here; active passes are kept.</p>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" className="gap-2" disabled={busy} onClick={() => void download()}><Download className="size-4" /> 1. Download archive</Button>
+          <Button variant="destructive" className="gap-2" disabled={busy || !downloaded} onClick={() => void purge()}><Trash2 className="size-4" /> 2. Clear old records</Button>
+        </div>
+      </CardContent></Card>
   );
 }
