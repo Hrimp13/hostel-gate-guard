@@ -37,7 +37,7 @@ export const Route = createFileRoute("/dashboard")({
 function DashboardPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const { data: account, isLoading } = useAccount();
+  const { data: account, isLoading, isError, refetch } = useAccount();
   useLiveRefresh();
   const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -55,6 +55,9 @@ function DashboardPage() {
 
   if (isLoading) {
     return <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">Loading your workspace…</div>;
+  }
+  if (isError && !account) {
+    return <div className="flex min-h-screen flex-col items-center justify-center gap-3 text-sm text-muted-foreground">Could not load your account.<Button size="sm" onClick={() => void refetch()}>Try again</Button></div>;
   }
   const role = account?.role ?? null;
 

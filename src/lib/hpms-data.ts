@@ -35,15 +35,16 @@ export async function rpc<T>(fn: string, args?: Record<string, unknown>): Promis
 /** Subscribes to live HPMS changes and refreshes all cached queries. */
 export function useLiveRefresh() {
   const qc = useQueryClient();
+  const refresh = () => qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== "account" });
   useEffect(() => {
     const channel = supabase
       .channel("hpms-live")
-      .on("postgres_changes", { event: "*", schema: "public", table: "permission_requests" }, () => void qc.invalidateQueries())
-      .on("postgres_changes", { event: "*", schema: "public", table: "qr_permissions" }, () => void qc.invalidateQueries())
-      .on("postgres_changes", { event: "*", schema: "public", table: "scan_logs" }, () => void qc.invalidateQueries())
-      .on("postgres_changes", { event: "*", schema: "public", table: "notifications" }, () => void qc.invalidateQueries())
+      .on("postgres_changes", { event: "*", schema: "public", table: "permission_requests" }, () => void refresh())
+      .on("postgres_changes", { event: "*", schema: "public", table: "qr_permissions" }, () => void refresh())
+      .on("postgres_changes", { event: "*", schema: "public", table: "scan_logs" }, () => void refresh())
+      .on("postgres_changes", { event: "*", schema: "public", table: "notifications" }, () => void refresh())
       .subscribe();
-    const timer = setInterval(() => void qc.invalidateQueries(), 30_000);
+    const timer = setInterval(() => void refresh(), 30_000);
     return () => {
       clearInterval(timer);
       void supabase.removeChannel(channel);
