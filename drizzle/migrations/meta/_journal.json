@@ -78,6 +78,13 @@
       "when": 1790967201897,
       "tag": "0010_rooms_per_floor_notify_retention",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796145696983,
+      "tag": "0011_restrict_warden_blocks_read",
+      "breakpoints": true
     }
   ]
 }
