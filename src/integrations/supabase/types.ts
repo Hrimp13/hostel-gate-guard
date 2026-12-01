@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "14.17"
   }
   public: {
     Tables: {
@@ -22,8 +22,9 @@ export type Database = {
           entity_id: string | null
           entity_type: string
           id: string
-          metadata: Json
+          metadata: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_user_id?: string | null
@@ -31,7 +32,7 @@ export type Database = {
           entity_id?: string | null
           entity_type: string
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
         }
         Update: {
           action?: string
@@ -40,7 +41,7 @@ export type Database = {
           entity_id?: string | null
           entity_type?: string
           id?: string
-          metadata?: Json
+          metadata?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -51,6 +52,7 @@ export type Database = {
           title: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -76,6 +78,7 @@ export type Database = {
           rooms_per_floor: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -110,6 +113,7 @@ export type Database = {
           severity: string
           student_id: string
         }
+        ComputedFields: never
         Insert: {
           category: string
           created_at?: string
@@ -159,6 +163,7 @@ export type Database = {
           title: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -200,6 +205,7 @@ export type Database = {
           student_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           approved_at?: string | null
           approved_by?: string | null
@@ -270,6 +276,7 @@ export type Database = {
           updated_at: string
           username: string | null
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string
@@ -310,6 +317,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           completed_at?: string | null
           created_at?: string
@@ -357,6 +365,7 @@ export type Database = {
           room_number: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           block_id: string
           capacity?: number
@@ -399,6 +408,7 @@ export type Database = {
           scanned_at: string
           watchman_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           device_label?: string | null
@@ -459,6 +469,7 @@ export type Database = {
           usn: string
           year: number
         }
+        ComputedFields: never
         Insert: {
           assigned_warden_id?: string | null
           block_id?: string | null
@@ -530,6 +541,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -550,6 +562,7 @@ export type Database = {
           created_at: string
           warden_id: string
         }
+        ComputedFields: never
         Insert: {
           block_id: string
           created_at?: string
@@ -589,6 +602,7 @@ export type Database = {
           updated_at: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -625,6 +639,7 @@ export type Database = {
           updated_at: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -663,14 +678,14 @@ export type Database = {
       }
       hpms_can_manage_request: { Args: { _req: string }; Returns: boolean }
       hpms_can_manage_student: { Args: { _student: string }; Returns: boolean }
-      hpms_cw_overview: { Args: never; Returns: Json }
+      hpms_cw_overview: { Args: Record<PropertyKey, never>; Returns: Json }
       hpms_decide: {
         Args: { _action: string; _reason?: string; _req: string }
         Returns: Json
       }
       hpms_delete_block: { Args: { _id: string }; Returns: undefined }
       hpms_my_notifications: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           created_at: string
           id: string
@@ -687,10 +702,10 @@ export type Database = {
           isSetofReturn: true
         }
       }
-      hpms_my_requests: { Args: never; Returns: Json }
+      hpms_my_requests: { Args: Record<PropertyKey, never>; Returns: Json }
       hpms_old_records: { Args: { _months?: number }; Returns: Json }
       hpms_purge_old: { Args: { _months?: number }; Returns: number }
-      hpms_recent_scans: { Args: never; Returns: Json }
+      hpms_recent_scans: { Args: Record<PropertyKey, never>; Returns: Json }
       hpms_request_json: { Args: { _req: string }; Returns: Json }
       hpms_save_block:
         | {
@@ -752,7 +767,7 @@ export type Database = {
         }
         Returns: undefined
       }
-      hpms_warden_requests: { Args: never; Returns: Json }
+      hpms_warden_requests: { Args: Record<PropertyKey, never>; Returns: Json }
       resolve_login_identifier: {
         Args: { _identifier: string }
         Returns: {
