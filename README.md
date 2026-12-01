@@ -1,588 +1,89 @@
-# MITE Hostel
+# MITE Hostel Permission Management System (HPMS)
 
-Hostel Permission Management System (HPMS)
+A digital hostel permission and student movement management system developed for **Mangalore Institute of Technology & Engineering (MITE)**.
 
-Build a production-ready, responsive web application called Hostel Permission Management System (HPMS) using React, TypeScript, Tailwind CSS, Supabase (Authentication + PostgreSQL + Storage + Realtime), QR code generation, and role-based authentication.
+HPMS streamlines hostel outing permissions through digital request submission, Warden approvals, parent notifications, and QR-code-based entry and exit verification at the hostel main gate.
 
-The system has 4 user roles: Chief Warden (Super Admin), Warden, Student, and Watchman (Security).
+## Overview
 
-Overall Workflow
+The Hostel Permission Management System (HPMS) aims to replace traditional paper-based permission registers with a centralized digital platform.
 
-1. Chief Warden (Super Admin)
+Students can submit permission requests online, Wardens can review and approve requests, and Security staff can verify approved permissions using a dedicated QR-scanning application.
 
-The Chief Warden is the highest authority and controls the complete hostel system. The administration panel must support user management and operational monitoring.
+The system maintains digital records of student permissions, hostel departures, returns, and administrative activities.
 
-Draft SRS HPMS (2).pdf
+## Key Features
 
-Draft SRS HPMS (2).pdf
+- **Role-Based Authentication:** Separate access for Chief Warden, Warden, Student, and Security.
+- **Student Management:** Student profiles, hostel block allocation, room details, and account management.
+- **Excel Bulk Upload:** Import student information and provision accounts.
+- **Digital Permission Requests:** Submit outing, home-going, medical, and other permission requests.
+- **Warden Approval:** Approve or reject requests with recorded decisions.
+- **Parent Notifications:** Notify parents or guardians when permission is approved.
+- **QR Code Generation:** Generate unique QR passes for approved permissions.
+- **QR Gate Verification:** Scan QR codes at the hostel main gate to record student OUT and IN movements.
+- **Late Return Monitoring:** Track late returns and maintain student permission history.
+- **Dashboard & Reports:** Monitor hostel activities and generate reports.
+- **Audit Logs:** Maintain records of important system activities.
 
+## User Roles
 
+| Role | Responsibilities |
+|---|---|
+| Chief Warden | Manage users, hostel blocks, student records, reports, and system activities. |
+| Warden | Review permission requests, approve or reject requests, and monitor student movements. |
+| Student | Manage profile, submit permission requests, view QR passes, and track request history. |
+| Security / Watchman | Scan QR passes at the main gate and record student exit and return times. |
 
-Dashboard Features
+## System Workflow
 
-Total Students
+1. Student logs into the application and submits a hostel permission request.
+2. The request is forwarded to the assigned Warden.
+3. The Warden reviews and approves or rejects the request.
+4. Once approved, a unique QR pass is generated and the parent/guardian is notified.
+5. If a parent wishes to cancel the permission, they can contact the Warden, who can revoke the approval.
+6. At the hostel main gate, Security scans the student's QR pass to verify the permission and record the OUT time.
+7. When the student returns, Security scans the same QR pass again to record the IN time.
+8. The system updates the permission status and maintains the complete movement history.
 
-Total Wardens
+## Technology Stack
 
-Students Outside Hostel
+| Component | Technology |
+|---|---|
+| Frontend | React.js |
+| Programming Language | TypeScript |
+| Styling | Tailwind CSS |
+| Backend | Supabase |
+| Database | PostgreSQL |
+| Authentication | Supabase Auth |
+| File Storage | Supabase Storage |
+| Real-time Updates | Supabase Realtime |
+| QR Functionality | QR Code Generation and Scanning |
+| Development Platform | Lovable |
 
-Pending Requests
+## Application Architecture
 
-Late Returns Today
+The application consists of four role-specific interfaces connected to a centralized backend.
 
-QR Scans Today
+- Student Portal
+- Warden Portal
+- Chief Warden Dashboard
+- Security QR Scanner Application
 
-Live activity feed
+Supabase provides authentication, database management, file storage, and real-time communication for the application.
 
-Analytics charts
+## Project Links
 
-Excel Import (Most Important)
+- **Live Application:** https://hostel-gate-guard.lovable.app
+- **Development Platform:** https://lovable.dev
 
-Create an Upload Excel page.
+## Future Enhancements
 
-Accepted columns:
-
-Column
-
-Required
-
-USN
-
-Yes
-
-Student Name
-
-Yes
-
-Email
-
-Yes
-
-Mobile
-
-Yes
-
-Parent Mobile
-
-Yes
-
-Branch
-
-Yes
-
-Year
-
-Yes
-
-Block
-
-Yes
-
-Floor
-
-Yes
-
-Room
-
-Yes
-
-Assigned Warden
-
-Yes
-
-After upload the system automatically:
-
-Creates student accounts
-
-Generates username = USN
-
-Generates secure temporary password
-
-Maps block + room to assigned warden
-
-Sends credentials by email (or downloadable list)
-
-The Chief Warden can download:
-
-Student credentials PDF
-
-Student credentials Excel
-
-Warden list
-
-Permission reports
-
-Warden Permission Management
-
-Chief Warden can:
-
-Add Warden
-
-Edit Warden
-
-Disable Warden
-
-Delete Warden
-
-Reset Warden password
-
-Assign hostel blocks
-
-Every action must be stored in an Audit Log with timestamp.
-
-2. Student Portal
-
-Students receive login credentials generated from Excel. On first login they must change their password and complete their profile before submitting requests.
-
-Procurement Document_ Hostel Outing Permission System (7).pdf
-
-Draft SRS HPMS (2).pdf
-
-
-
-Student Dashboard
-
-Show:
-
-Profile
-
-New Permission
-
-My Requests
-
-QR Pass
-
-Notifications
-
-History
-
-New Permission Form
-
-Fields:
-
-Permission Type
-
-Outing
-
-Home Going
-
-Others
-
-Destination / Address
-
-Reason
-
-Out Date & Time
-
-Expected Return Date & Time
-
-Emergency Contact
-
-Auto Assigned Warden
-
-Validation:
-
-Minimum 4 hours before outing
-
-Weekend outing default return = 7:00 PM
-
-Student cannot submit duplicate approved request
-
-After submission:
-
-Status = Pending
-
-3. Warden Portal
-
-Wardens only see students belonging to their assigned hostel blocks and can approve, reject, or cancel requests.
-
-Draft SRS HPMS (2).pdf
-
-Draft SRS HPMS (2).pdf
-
-
-
-Dashboard
-
-Cards:
-
-Pending
-
-Approved
-
-Rejected
-
-Students Outside
-
-Late Students
-
-Request Details
-
-Display:
-
-Student photo
-
-Face image
-
-USN
-
-Branch
-
-Year
-
-Block
-
-Room
-
-Parent number (only Home Going)
-
-Reason
-
-Dates
-
-Buttons:
-
-Approve
-
-Reject (mandatory reason)
-
-Cancel by Parent
-
-On Approval
-
-Automatically:
-
-Generate unique Permission ID
-
-Generate secure QR Code
-
-Timestamp approval
-
-Notify student
-
-Notify parent by SMS
-
-Notify watchman database
-
-4. Watchman (Security Portal)
-
-This is NOT an admin dashboard.
-
-Watchman has only:
-
-Username
-
-Password
-
-QR Scanner
-
-Recent Scans
-
-After login the homepage opens directly into the QR scanner.
-
-QR Scan Screen
-
-When QR is scanned show a full verification screen with:
-
-Student Photo (large)
-
-Live profile image
-
-Student Name
-
-USN
-
-Block
-
-Room
-
-Warden Name
-
-Permission Type
-
-Destination
-
-Approved Time
-
-Expected Return Time
-
-Status = Approved (Green)
-
-Buttons:
-
-Verify OUT
-
-Verify IN
-
-QR Lifecycle
-
-First Scan = Exit
-
-Record Out Time
-
-Status → Outside Hostel
-
-QR changes to "OUT SCANNED"
-
-Second Scan = Return
-
-Record In Time
-
-Status → Completed
-
-QR becomes inactive forever
-
-The same QR cannot be reused after completion.
-
-Late Return Logic (Critical Feature)
-
-Hostel outing deadline = 7:00 PM
-
-When student returns:
-
-If In Time ≤ 7:00 PM
-
-Status = On Time
-
-Complete request
-
-If In Time > 7:00 PM
-
-Automatically:
-
-Status = Late Return
-
-Send SMS to Parent
-
-Send notification to Warden
-
-Increase Late Count by 1
-
-Add misconduct entry
-
-Student receives warning
-
-If Late Count ≥ 3
-
-Student cannot instantly get approval.
-
-Next outing request shows:
-
-High Risk Student — Previous Late Returns: 3
-
-Warden sees warning before approving.
-
-Notification System
-
-Student
-
-Request Submitted
-
-Approved
-
-Rejected
-
-QR Ready
-
-Late Warning
-
-Parent (SMS)
-
-Example:
-
-Your ward Rahul (USN 4MT22AI041) has left the hostel at 3:15 PM. Expected return: 7:00 PM. Warden: Mr. Kumar (9876543210)
-
-If late:
-
-ALERT: Your ward Rahul returned at 8:24 PM. This has been recorded in the hostel system.
-
-Warden
-
-New request
-
-Student late
-
-Parent cancellation
-
-Chief Warden
-
-Daily report
-
-Critical late cases
-
-System activity
-
-Database Tables
-
-Create relational Supabase tables:
-
-users
-
-students
-
-wardens
-
-chief_warden
-
-watchmen
-
-hostel_blocks
-
-rooms
-
-permission_requests
-
-qr_permissions
-
-scan_logs
-
-notifications
-
-misconduct_history
-
-audit_logs
-
-Use UUID primary keys.
-
-Roles & RBAC
-
-Role
-
-Permissions
-
-Chief Warden
-
-Full access
-
-Warden
-
-Assigned students only
-
-Student
-
-Own profile & requests
-
-Watchman
-
-Scan QR only
-
-No role can access another role's dashboard.
-
-UI Design
-
-Style:
-
-Modern university ERP
-
-Blue + White theme
-
-Tailwind CSS
-
-Rounded cards
-
-Responsive
-
-Dark mode support
-
-Glassmorphism login page
-
-Icons:
-
-QR
-
-Hostel
-
-Student
-
-Shield
-
-Bell
-
-Clock
-
-Additional Smart Features
-
-Live badge showing Students Currently Outside.
-
-Export reports to PDF & Excel.
-
-Search student by USN or Room.
-
-QR expires after permission completion.
-
-Every scan stores GPS timestamp (optional field).
-
-Audit every login and approval.
-
-Real-time updates using Supabase Realtime.
-
-Chief Warden can manually revoke any QR instantly.
-
-Pages to Generate
-
-Authentication
-
-Login
-
-Forgot Password
-
-Change Password
-
-Chief Warden
-
-Dashboard
-
-Excel Upload
-
-Student Management
-
-Warden Management
-
-Reports
-
-Audit Logs
-
-Settings
-
-Warden
-
-Dashboard
-
-Pending Requests
-
-Approved
-
-Late Students
-
-Student Profiles
-
-Student
-
-Dashboard
-
-Profile
-
-New Request
-
-QR Pass
-
-Notifications
-
-History
-
-Watchman
-
-Login
-
-QR Scanner
-
-Verification Screen
-
-Recent Scan Logs
-
-This application should be fully functional with Supabase backend, role-based authentication, QR generation and scanning, Excel bulk import, late-return automation, parent notification workflow, and responsive production-quality UI.
-
-This project was built with [Lovable](https://lovable.dev).
-
-**Live app**: https://hostel-gate-guard.lovable.app
+- Integration with the institutional ERP system.
+- Single Sign-On (SSO) using college credentials.
+- Dedicated parent portal.
+- WhatsApp and push notifications.
+- Advanced hostel analytics and reporting.
+- Improved offline QR verification.
+- Multi-hostel and multi-campus support.
 
